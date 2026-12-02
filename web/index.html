@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabina</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-mode="player">
+
+  <aside id="side">
+    <div class="rs" data-rs="side" title="Arrastra para cambiar el ancho · doble clic para restablecer"></div>
+    <div class="logo"><img src="icon.svg" alt="">Cabina</div>
+    <div class="seg" id="modeSeg" role="tablist" aria-label="Modo">
+      <button data-mode="player" class="on"><i data-i="headphones"></i>Reproductor</button>
+      <button data-mode="dj"><i data-i="decks"></i>Cabina</button>
+    </div>
+    <nav id="nav">
+      <div class="nav-h">Biblioteca</div>
+      <button data-view="songs"><i data-i="music"></i>Canciones</button>
+      <button data-view="albums"><i data-i="disc"></i>Álbumes</button>
+      <button data-view="artists"><i data-i="user"></i>Artistas</button>
+      <button data-view="styles"><i data-i="hash"></i>Estilos</button>
+      <button data-view="lists"><i data-i="list"></i>Listas</button>
+      <div class="nav-h">Para ti</div>
+      <button data-view="mix"><i data-i="wave"></i>Afines a lo que suena</button>
+      <button data-view="liked"><i data-i="heart"></i>Me gusta</button>
+      <button data-view="recent"><i data-i="spark"></i>Añadidas hace poco</button>
+      <button data-view="history"><i data-i="clock"></i>Historial</button>
+      <button data-view="top"><i data-i="star"></i>Más escuchadas</button>
+    </nav>
+    <div id="analysis">
+      <div class="bar"><i id="anBar"></i></div>
+      <div class="an-row"><span id="anText">…</span><button id="anPause" hidden></button></div>
+    </div>
+  </aside>
+
+  <section id="main">
+    <canvas id="viz" hidden></canvas>
+    <div id="booth">
+      <div class="deck" data-d="0"></div>
+      <div id="mixer"></div>
+      <div class="deck" data-d="1"></div>
+    </div>
+
+    <header id="top">
+      <label class="search"><i data-i="search"></i><input id="search" type="search" placeholder="Buscar canciones, artistas, álbumes, géneros…" autocomplete="off"></label>
+      <select id="fStyle" title="Estilo"><option value="">Todos los estilos</option></select>
+      <span class="range" title="Rango de BPM"><input id="fBpmMin" type="number" placeholder="BPM"><span>–</span><input id="fBpmMax" type="number" placeholder="máx"></span>
+      <select id="fKey" title="Tonalidad (Camelot)"><option value="">Tono</option></select>
+      <label class="pill-check" id="fCompatWrap" title="Solo lo que mezcla bien con lo que suena"><input id="fCompat" type="checkbox"><span id="fCompatText">Compatibles</span></label>
+      <button class="ghost" id="clearFilters" title="Quitar filtros" hidden><i data-i="x"></i></button>
+    </header>
+
+    <div id="viewHead"></div>
+    <div id="content">
+      <div id="thead"></div>
+      <div id="tbody"><div id="spacer"><div id="rows"></div></div></div>
+      <div id="grid" hidden></div>
+      <div id="empty" hidden></div>
+    </div>
+  </section>
+
+  <aside id="queue">
+    <div class="rs" data-rs="queue" title="Arrastra para cambiar el ancho · doble clic para restablecer"></div>
+    <div class="q-head"><b>Cola</b><button class="ghost" data-cmd="queue" title="Cerrar (Q)"><i data-i="x"></i></button></div>
+    <div id="queueBody"></div>
+  </aside>
+
+  <footer id="player">
+    <div id="now">
+      <div class="cover" id="cover"></div>
+      <div class="meta">
+        <div id="npTitle">Elige una canción</div>
+        <div id="npArtist">Doble clic para reproducir</div>
+        <div id="npChips"></div>
+      </div>
+      <button class="ic" id="bLike" data-cmd="like" title="Me gusta (L)"><i data-i="heart"></i></button>
+    </div>
+    <div id="center">
+      <div class="transport">
+        <button class="ic" data-cmd="shuffle" title="Aleatorio (S)"><i data-i="shuffle"></i></button>
+        <button class="ic" data-cmd="prev" title="Anterior (Ctrl+←)"><i data-i="prev"></i></button>
+        <button class="ic play" data-cmd="play" title="Reproducir / pausa (espacio)"><i data-i="play"></i></button>
+        <button class="ic" data-cmd="next" title="Siguiente (Ctrl+→)"><i data-i="next"></i></button>
+        <button class="ic" data-cmd="repeat" title="Repetir (R)"><i data-i="repeat"></i></button>
+      </div>
+      <div class="seekrow">
+        <span id="time">0:00</span>
+        <div id="waveWrap"><canvas id="wave"></canvas></div>
+        <span id="dur">0:00</span>
+      </div>
+      <div id="mixText"></div>
+    </div>
+    <div id="right">
+      <button class="autodj" data-cmd="auto" title="El Auto DJ elige la siguiente y hace la mezcla (D)"><i data-i="wave"></i>Auto DJ</button>
+      <div class="vibe seg small" title="Hacia dónde llevar la sesión">
+        <button data-vibe="-1">Bajar</button><button data-vibe="0">Mantener</button><button data-vibe="1">Subir</button>
+      </div>
+      <button class="ic" data-cmd="viz" title="Visualizador de espectro (V)"><i data-i="bars"></i></button>
+      <button class="ic" data-cmd="queue" title="Cola (Q)"><i data-i="list"></i></button>
+      <button class="ic" data-cmd="mute" title="Silenciar (M)"><i data-i="volume"></i></button>
+      <input class="vol" data-range="vol" type="range" min="0" max="1" step="0.01" title="Volumen">
+      <button class="ic" data-cmd="settings" title="Ajustes"><i data-i="sliders"></i></button>
+    </div>
+  </footer>
+</div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Ajustes <button class="ghost" value="close" title="Cerrar"><i data-i="x"></i></button></h2>
+    <div class="set-sec">
+      <h3>Reproducción</h3>
+      <label class="row">Fundido entre canciones (Auto DJ apagado)<span><input id="sFade" type="range" min="0" max="12" step="1"><output id="sFadeOut"></output></span></label>
+      <label class="row">Igualar el volumen entre canciones<input id="sNorm" type="checkbox" class="sw"></label>
+    </div>
+    <div class="set-sec">
+      <h3>Auto DJ</h3>
+      <label class="row">Duración de la mezcla (las dos sonando a la vez)
+        <select id="sMixLen"><option value="16">Corta · 16 beats (~8 s)</option><option value="32">Media · 32 beats (~15 s)</option><option value="64">Larga · 64 beats (~30 s)</option><option value="128">Muy larga · 128 beats (~1 min)</option></select></label>
+      <label class="row">Graves durante la mezcla
+        <select id="sBass"><option value="end">Los conserva la que suena hasta el final</option><option value="mid">Se intercambian a mitad de mezcla</option></select></label>
+      <label class="row">Coherencia de estilo
+        <select id="sStrict"><option value="0">Libre: cualquier estilo</option><option value="1">Normal: estilos afines</option><option value="2">Estricta: mismo estilo</option></select></label>
+      <label class="row">Elegir la siguiente de
+        <select id="sScope"><option value="context">Lo que estoy escuchando (lista, álbum, estilo…)</option><option value="library">Toda la biblioteca</option></select></label>
+    </div>
+    <div class="set-sec">
+      <h3>Carpetas de música</h3>
+      <textarea id="sFolders" rows="3" spellcheck="false" placeholder="Una carpeta por línea"></textarea>
+      <div class="row"><span class="hint">Cabina nunca modifica tus archivos.</span><button type="button" class="btn" id="sRescan">Guardar y volver a leer</button></div>
+      <div class="row"><span class="hint">Cabina sigue en segundo plano aunque cierres la ventana.</span><button type="button" class="btn" id="sQuit">Cerrar Cabina</button></div>
+    </div>
+    <div class="set-sec">
+      <h3>Atajos</h3>
+      <div class="keys">
+        <span><kbd>Espacio</kbd> reproducir / pausa</span><span><kbd>←</kbd> <kbd>→</kbd> saltar 5 s</span>
+        <span><kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>→</kbd> anterior / siguiente</span><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> moverse y reproducir</span>
+        <span><kbd>L</kbd> me gusta</span><span><kbd>D</kbd> Auto DJ</span><span><kbd>S</kbd> aleatorio</span><span><kbd>R</kbd> repetir</span>
+        <span><kbd>M</kbd> silenciar</span><span><kbd>Q</kbd> cola</span><span><kbd>/</kbd> buscar</span><span><kbd>V</kbd> visualizador</span><span><kbd>C</kbd> Reproductor / Cabina</span>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div id="menu" hidden></div>
+<div id="toast" hidden></div>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
