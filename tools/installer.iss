@@ -1,10 +1,12 @@
 ; Instalador de Cabina para Windows (Inno Setup 6).
-; 1) tools\build.bat  ->  dist\Cabina\
+; 1) tools/build.bat  ->  %TEMP%/cabina-build/dist/Cabina/
 ; 2) Compilar este archivo con Inno Setup  ->  dist\Cabina-Setup-<version>.exe
 ; Instala por usuario (no pide permisos de administrador).
 
 #define AppName "Cabina"
 #define AppVersion "0.3.0"
+; tools/build.bat deja el ejecutable fuera del proyecto, en la carpeta temporal del usuario
+#define Dist GetEnv("TEMP") + "\cabina-build\dist\Cabina"
 
 [Setup]
 AppId={{6B0F2D0C-7C1E-4E0B-9D53-CAB1A0000001}
@@ -33,7 +35,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\dist\Cabina\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#Dist}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{group}\Cabina"; Filename: "{app}\Cabina.exe"

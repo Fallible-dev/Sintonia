@@ -265,10 +265,11 @@ class Analyzer(threading.Thread):
         self.priority = deque()
         self.inflight = {}
         self.since_genres = 0
+        self.pool = None
 
     def run(self):
         workers = int(CONFIG["workers"])
-        pool = ProcessPoolExecutor(workers, initializer=analysis.worker_init)
+        pool = self.pool = ProcessPoolExecutor(workers, initializer=analysis.worker_init)
         while True:
             self._collect()
             if STATE["paused"] and not self.priority and not self.inflight:
@@ -664,6 +665,16 @@ def cover(tid, size):
     return data
 
 
+def shutdown():
+    """Cierra Cabina del todo, incluidos los procesos de análisis."""
+    for p in list((getattr(ANALYZER.pool, "_processes", None) or {}).values()):
+        try:
+            p.terminate()
+        except Exception:  # noqa: BLE001
+            pass
+    os._exit(0)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -745,7 +756,7 @@ class Handler(BaseHTTPRequestHandler):
                 ANALYZER.priority.extend(b["ids"])
             elif p == "/api/quit":
                 self.send({"ok": True})
-                threading.Timer(0.3, os._exit, (0,)).start()
+                threading.Timer(0.3, shutdown).start()
                 return
             elif p == "/api/analysis":
                 STATE["paused"] = bool(b["paused"])

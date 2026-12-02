@@ -9,9 +9,9 @@ pip install -r requirements.txt pyinstaller
 tools\build.bat
 ```
 
-Deja `dist\Cabina\Cabina.exe` y su carpeta `_internal` (unos 140 MB). Es autónomo: no necesita Python ni ffmpeg en el equipo de destino. Decodifica MP3, FLAC, WAV y OGG con libsndfile; si el equipo tiene ffmpeg instalado, lo usa y admite además M4A y AAC.
+Deja `%TEMP%\cabina-build\dist\Cabina\Cabina.exe` con su carpeta `_internal` (unos 140 MB) y, dentro del proyecto, `dist\Cabina-<versión>-windows.zip`, que es esa misma carpeta comprimida: la versión portable, se descomprime y se ejecuta. La construcción se hace en la carpeta temporal para no chocar con OneDrive.
 
-`dist\Cabina-<versión>-windows.zip` es la misma carpeta comprimida: versión portable, se descomprime y se ejecuta.
+Es autónomo: no necesita Python ni ffmpeg en el equipo de destino. Decodifica MP3, FLAC, WAV y OGG con libsndfile; si el equipo tiene ffmpeg instalado, lo usa y admite además M4A y AAC.
 
 ## 2. Construir el instalador
 
