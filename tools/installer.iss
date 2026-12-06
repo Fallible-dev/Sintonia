@@ -4,7 +4,7 @@
 ; Instala por usuario (no pide permisos de administrador).
 
 #define AppName "Sintonía"
-#define AppVersion "0.9.1"
+#define AppVersion "0.11.0"
 ; tools/build.bat deja el ejecutable fuera del proyecto, en la carpeta temporal del usuario
 #define Dist GetEnv("TEMP") + "\cabina-build\dist\Sintonia"
 

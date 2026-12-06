@@ -5,22 +5,31 @@ let MOTION = 'full';   // perfil de movimiento (Ajustes → Apariencia): full ·
      de modo que lo que destaca sube mucho y lo demás se queda abajo. El volumen general se compensa solo.
    · Fiel: analizador de estudio, con el nivel de cada banda en decibelios.
    Usa $, $$, S, save, clamp, api y post de app.js. */
-const VZ_DEF = { v: 4, mode: 'vivo', contrast: 60, punch: 60, wave: 60, style: 0, color: 'acento', bars: 0, rise: 15, fall: 300, gain: 0, range: 60, blend: false, peaks: true,
-  reflect: false, grid: false, info: true, quality: 'alta', pauseAn: true };
+const VZ_DEF = { v: 5, mode: 'ritmo', contrast: 60, wave: 50, style: 0, color: 'acento', bars: 0, rise: 15, fall: 450, gain: 0, range: 60, blend: false, peaks: true,
+  reflect: false, grid: false, info: true, quality: 'media', pauseAn: true };
+/* Ajustes rápidos: cada uno fija la respuesta y el movimiento; el aspecto (estilo, color) no lo tocan. */
+const VZ_PRESETS = {
+  clasico: { mode: 'ritmo', contrast: 60, wave: 50, rise: 15, fall: 450, blend: false, grid: false },
+  suave: { mode: 'ritmo', contrast: 45, wave: 85, rise: 40, fall: 750, blend: false, grid: false },
+  nervioso: { mode: 'ritmo', contrast: 85, wave: 15, rise: 10, fall: 300, blend: false, grid: false },
+  estudio: { mode: 'fiel', range: 60, rise: 15, fall: 300, blend: false, grid: true },
+};
 const VZ_NAMES = ['Barras', 'Espejo', 'Curva', 'LED'];
-const VZ_MAX = 256, VZ_FMIN = 20, VZ_FMAX = 20000, VZ_TOP = -18, VZ_R = 44;   // VZ_TOP: nivel (dB) que llega arriba en modo Fiel · VZ_R: margen del modo Vivo
+let VZ_FMIN = 40, VZ_FMAX = 16000;                 // Ritmo: de 40 Hz a 16 kHz (donde hay música) · Estudio: de 20 Hz a 20 kHz
+const VZ_MAX = 256, VZ_TOP = -18, VZ_R = 38;   // VZ_TOP: nivel (dB) que llega arriba en modo Fiel · VZ_R: margen del modo Vivo
 const VZ_TICKS = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const VZ = { on: false, cw: 0, ch: 0, g: null, last: 0, t0: 0, fb: new Float32Array(2048), pw: new Float32Array(2049),
   tg: new Float32Array(VZ_MAX), lv: new Float32Array(VZ_MAX), pk: new Float32Array(VZ_MAX), ph: new Float32Array(VZ_MAX),
   db: new Float32Array(VZ_MAX), av: new Float32Array(VZ_MAX), cs: new Float32Array(VZ_MAX + 1), tilt: new Float32Array(VZ_MAX), ag: null, avOk: false,
   lo: new Float32Array(VZ_MAX), hi: new Float32Array(VZ_MAX), norm: new Float32Array(VZ_MAX), mapKey: '', grad: null, gradKey: '', pausedAn: false, pu: 0, bs: null,
-  tmp: new Float32Array(VZ_MAX), ht: new Float64Array(96), hv: new Float32Array(96), hn: 0 };   // ht/hv: historial del golpe, para que recorra las barras como una ola
+  tmp: new Float32Array(VZ_MAX), vel: new Float32Array(VZ_MAX) };   // ht/hv: historial del golpe, para que recorra las barras como una ola
 
 /* Ajustes guardados por una versión anterior: se conserva lo que sigue teniendo sentido. */
 function vizLoad(old) {
-  if (old && old.v === 4) return Object.assign({}, VZ_DEF, old);
+  if (old && old.v === 5) return Object.assign({}, VZ_DEF, old);
   const o = Object.assign({}, VZ_DEF);
-  if (old) for (const k of ['style', 'bars', 'peaks', 'info', 'quality', 'pauseAn', 'reflect', 'blend', 'grid', 'mode']) if (k in old) o[k] = old[k];
+  if (old) for (const k of ['style', 'bars', 'peaks', 'info', 'pauseAn', 'reflect']) if (k in old) o[k] = old[k];
+  if (old && old.mode === 'fiel') Object.assign(o, VZ_PRESETS.estudio);
   if (old && old.color && old.color !== 'nivel') o.color = old.color;
   return o;
 }
@@ -29,6 +38,7 @@ function setViz(on) {
   VZ.on = on; VZ.t0 = performance.now(); VZ.last = 0;
   Engine.setSmoothing(on ? 0 : 0.5);                  // sin suavizado del analizador: los golpes llegan enteros (la subida y la caída las pone el dibujo)
   $('#viz').hidden = !on;
+  if (!on) { const cv = $('#viz'); cv.width = cv.height = 1; VZ.gradKey = ''; }   // al cerrar se suelta la memoria gráfica del lienzo
   $$('[data-cmd=viz]').forEach(b => b.classList.toggle('on', on));
   $$('#nav [data-view=viz]').forEach(b => b.classList.toggle('on', on));
   if (!on && document.fullscreenElement) document.exitFullscreen();
@@ -45,28 +55,29 @@ function vizMap(N, sr) {
     VZ.norm[i] = 10 * Math.log10((1 / 3) / oct);      // el nivel se expresa por tercio de octava: no depende del número de barras
     VZ.tilt[i] = 1.5 * Math.log2(VZ_FMIN * (VZ_FMAX / VZ_FMIN) ** ((i + 0.5) / N) / 1000);   // la música pierde fuerza hacia los agudos: se compensa
   }
-  VZ.lv.fill(0); VZ.pk.fill(0); VZ.ph.fill(0); VZ.avOk = false;
+  VZ.lv.fill(0); VZ.pk.fill(0); VZ.ph.fill(0); VZ.vel.fill(0);
 }
 const vizX = (f, x0, cw) => x0 + Math.log(f / VZ_FMIN) / Math.log(VZ_FMAX / VZ_FMIN) * cw;
 const vizHz = f => (f >= 1000 ? (f / 1000).toFixed(f >= 10000 || f % 1000 === 0 ? 0 : 1) + ' k' : String(Math.round(f)));
 
 function drawViz(now) {
   const cv = $('#viz'), o = S.viz;
-  const dpr = MOTION === 'eco' ? 1 : Math.min(devicePixelRatio || 1, o.quality === 'alta' ? 2 : o.quality === 'media' ? 1.25 : 1);
+  const dpr = MOTION === 'eco' || o.quality === 'baja' ? Math.min(1, devicePixelRatio || 1) * 0.75 : o.quality === 'alta' ? Math.min(devicePixelRatio || 1, 1.5) : 1;
   const w = Math.round(VZ.cw * dpr), h = Math.round(VZ.ch * dpr);
   if (!w || !h) return;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const g = VZ.g || (VZ.g = cv.getContext('2d', { alpha: false, desynchronized: true }));
+  // lienzo en memoria normal, no en la gráfica: las barras son baratas de pintar y así el proceso GPU no engorda
+  const g = VZ.g || (VZ.g = cv.getContext('2d', { alpha: false, willReadFrequently: true }));
   const dt = VZ.last ? clamp((now - VZ.last) / 1000, 0.001, 0.1) : 0.016;
   VZ.last = now;
   g.globalAlpha = 1;
   g.fillStyle = '#06070a'; g.fillRect(0, 0, w, h);
-  if (VZ.pu > 0.03 && o.mode !== 'fiel' && MOTION === 'full') { g.fillStyle = `rgba(255,255,255,${(0.05 * (o.punch == null ? 60 : o.punch) / 100 * VZ.pu).toFixed(4)})`; g.fillRect(0, 0, w, h); }   // el bombo enciende un poco el fondo
 
   const sr = Engine.spectrumDb(VZ.fb) || 44100;
   const style = o.style, curve = style === 2, mirror = style === 1, led = style === 3;
   const N = Math.min(VZ_MAX, o.bars || clamp(Math.floor(VZ.cw / (curve ? 8 : led ? 10 : 7)), 48, 200));
-  if (VZ.mapKey !== N + ':' + sr) { VZ.mapKey = N + ':' + sr; vizMap(N, sr); }
+  const f0 = o.mode === 'fiel' ? 20 : 40;
+  if (VZ.mapKey !== N + ':' + sr + ':' + f0) { VZ.mapKey = N + ':' + sr + ':' + f0; VZ_FMIN = f0; VZ_FMAX = f0 === 20 ? 20000 : 16000; vizMap(N, sr); }
 
   /* 1 · nivel de cada banda, en dB por tercio de octava */
   const live = !Engine.paused, vivo = o.mode !== 'fiel', fb = VZ.fb, pw = VZ.pw, tg = VZ.tg, lv = VZ.lv, pk = VZ.pk, ph = VZ.ph, db = VZ.db;
@@ -95,61 +106,36 @@ function drawViz(now) {
     const floor = VZ_TOP - o.gain - range;
     for (let i = 0; i < N; i++) tg[i] = clamp((db[i] - floor) / range, 0, 1);
   } else if (!live || gmax < -110) {
-    tg.fill(0); VZ.pu = 0;
+    tg.fill(0);
   } else {
-    /* ganancia automática: el máximo reciente manda; sube enseguida y baja despacio */
+    /* Ritmo, al modo de los analizadores clásicos (Winamp, CAVA, audioMotion):
+       1) sensibilidad automática: lo más fuerte de los últimos segundos marca el tope;
+       2) cada banda se mide contra ese tope y se le da contraste, para que el golpe destaque;
+       3) cada pico arrastra a sus vecinas en pendiente, y el dibujo forma colinas en vez de dientes sueltos. */
     const want = Math.max(gmax, -72);
-    VZ.ag = VZ.ag == null ? want : VZ.ag + (want - VZ.ag) * (1 - Math.exp(-dt / (want > VZ.ag ? 0.2 : 5)));
-    const fl = VZ.ag + 6 - o.gain - range, K = (o.contrast == null ? 60 : o.contrast) / 60;
-    const Wn = Math.max(2, Math.round(N * 0.07)), cs = VZ.cs, av = VZ.av, ka = 1 - Math.exp(-dt / 0.9);
-    const P = (o.punch == null ? 60 : o.punch) / 100;
-    /* golpe: cuando los graves (40–160 Hz) saltan por encima de su media reciente, todo el dibujo da un empujón */
-    let bs = 0, bn = 0;
-    for (let i = 0; i < N; i++) { const f = VZ_FMIN * (VZ_FMAX / VZ_FMIN) ** ((i + 0.5) / N); if (f >= 40 && f <= 160) { bs += Math.max(db[i], fl - 6); bn++; } }
-    bs = bn ? bs / bn : fl;
-    if (VZ.bs == null) VZ.bs = bs;
-    VZ.pu = Math.max(clamp((bs - VZ.bs) / 7, 0, 1), VZ.pu * Math.exp(-dt / 0.13));
-    VZ.bs += (bs - VZ.bs) * (1 - Math.exp(-dt / 0.5));
-    /* ondulación: el golpe no llega a todas las barras a la vez, sino que las recorre de graves a agudos */
-    const Wv = (o.wave == null ? 60 : o.wave) / 100, hN = 96;
-    VZ.hn = (VZ.hn + 1) % hN; VZ.ht[VZ.hn] = now; VZ.hv[VZ.hn] = VZ.pu;
-    const pulseAt = i => {
-      if (!Wv) return VZ.pu;
-      const want = now - Wv * 480 * (i / N);                  // hasta medio segundo de retraso en la barra más aguda
-      for (let k = 0, j = VZ.hn; k < hN; k++, j = (j + hN - 1) % hN) if (VZ.ht[j] <= want) return VZ.ht[j] > want - 250 ? VZ.hv[j] : 0;
-      return 0;
-    };
-    cs[0] = 0;
-    for (let i = 0; i < N; i++) cs[i + 1] = cs[i] + Math.max(db[i], fl - 6);
-    for (let i = 0; i < N; i++) {
-      const d = Math.max(db[i], fl - 6), a = Math.max(0, i - Wn), b = Math.min(N, i + Wn + 1);
-      if (!VZ.avOk) av[i] = d;
-      const e = clamp((d - fl) / range, 0, 1);                          // nivel frente al máximo reciente
-      const c = clamp((d - (cs[b] - cs[a]) / (b - a)) / 9, -1, 1);        // cuánto sobresale de sus vecinas
-      const f = clamp((d - av[i]) / 6, -1, 1.5);                         // cuánto sobresale de su propia media (golpes)
-      av[i] += (d - av[i]) * ka;
-      // lo sostenido se queda más abajo y lo que golpea sube mucho más: eso es lo que da pegada
-      const hit = (1 - 0.35 * P) * (1 + P * (f >= 0 ? 1.45 : 0.9) * (1 - 0.45 * Wv) * f) * (1 + (0.3 + 0.5 * Wv) * P * pulseAt(i) * (1 - 0.5 * i / N));
-      tg[i] = clamp(Math.pow(e, 1 + 0.7 * K) * (1 + 0.6 * K * c) * hit, 0, 1);
-    }
-    VZ.avOk = true;
-    if (Wv && !led) {                                       // perfil ondulado: las barras vecinas se acompañan
-      const tmp = VZ.tmp;
-      for (let pass = Math.max(1, Math.round(Wv * N / 40)); pass > 0; pass--) {
-        for (let i = 0; i < N; i++) tmp[i] = (tg[Math.max(0, i - 1)] + 2 * tg[i] + tg[Math.min(N - 1, i + 1)]) / 4;
-        tg.set(tmp.subarray(0, N));
-      }
+    VZ.ag = VZ.ag == null ? want : VZ.ag + (want - VZ.ag) * (1 - Math.exp(-dt / (want > VZ.ag ? 0.25 : 6)));
+    const fl = VZ.ag + 2 - o.gain - range, gam = 1 + (o.contrast == null ? 60 : o.contrast) / 75;
+    for (let i = 0; i < N; i++) tg[i] = Math.pow(clamp((db[i] - fl) / range, 0, 1), gam);
+    const Wv = (o.wave == null ? 50 : o.wave) / 100;
+    if (Wv && !led) {
+      const q = Math.pow(0.5, 1 / Math.max(0.5, Wv * 0.07 * N));        // a esa distancia, la influencia de un pico cae a la mitad
+      for (let i = 1; i < N; i++) if (tg[i - 1] * q > tg[i]) tg[i] = tg[i - 1] * q;
+      for (let i = N - 2; i >= 0; i--) if (tg[i + 1] * q > tg[i]) tg[i] = tg[i + 1] * q;
+      const tmp = VZ.tmp;                                               // y se redondea la cima
+      for (let i = 0; i < N; i++) tmp[i] = (tg[Math.max(0, i - 1)] + 2 * tg[i] + tg[Math.min(N - 1, i + 1)]) / 4;
+      tg.set(tmp.subarray(0, N));
     }
   }
-  /* 2 · movimiento: sube rápido, cae a ritmo constante; el tope aguanta y luego cae */
-  const wv = vivo ? (o.wave == null ? 60 : o.wave) / 100 : 0;          // con ondulación, subida y caída más calmadas: menos temblor
-  const kr = 1 - Math.exp(-dt * 1000 / (o.rise * (1 + 3 * wv))), drop = (20 / range) * (dt * 1000 / o.fall), pdrop = (22 / range) * dt;
-  const kf = vivo ? 1 - Math.exp(-dt * 1000 / (o.fall * (0.45 + 0.9 * wv))) : 0;      // en Viva la caída arranca rápida y se frena: el golpe se recorta mejor
+  /* 2 · movimiento: sube enseguida; en Ritmo cae con gravedad (despacio al soltar, cada vez más rápido), en Estudio a ritmo constante */
+  const kr = 1 - Math.exp(-dt * 1000 / o.rise), drop = (20 / range) * (dt * 1000 / o.fall), pdrop = 0.6 * dt;
+  const G = 2 / ((o.fall / 1000) ** 2), vel = VZ.vel;                    // con esa gravedad, la barra entera cae en «fall» milisegundos
   const soft = o.blend || curve;
   for (let i = 0; i < N; i++) {
     const v = soft ? (tg[Math.max(0, i - 1)] + 2 * tg[i] + tg[Math.min(N - 1, i + 1)]) / 4 : tg[i];
     const p = lv[i];
-    lv[i] = v > p ? p + (v - p) * kr : Math.max(v, p - Math.max(drop, (p - v) * kf));
+    if (v >= p) { lv[i] = p + (v - p) * kr; vel[i] = 0; }
+    else if (vivo) { vel[i] += G * dt; lv[i] = Math.max(v, p - vel[i] * dt); }
+    else lv[i] = Math.max(v, p - drop);
     if (lv[i] >= pk[i]) { pk[i] = lv[i]; ph[i] = 0.55; }
     else if (ph[i] > 0) ph[i] -= dt;
     else pk[i] = Math.max(lv[i], pk[i] - pdrop);
@@ -174,6 +160,7 @@ function drawViz(now) {
     }
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     for (const f of VZ_TICKS) {
+      if (f < VZ_FMIN || f > VZ_FMAX) continue;
       const x = Math.round(vizX(f, x0, cw));
       g.fillStyle = 'rgba(255,255,255,.055)'; g.fillRect(x, T, 1, chh);
       g.fillStyle = 'rgba(255,255,255,.34)'; g.fillText(vizHz(f), x, h - B + 17 * dpr);
@@ -181,7 +168,7 @@ function drawViz(now) {
     g.fillStyle = 'rgba(255,255,255,.2)'; g.textAlign = 'right'; g.fillText('Hz', w - R, h - B + 17 * dpr);
   }
 
-  const gk = `${w}x${h}:${style}:${o.color}:${o.grid}:${o.info}:${o.reflect}:${o.mode}`;
+  const gk = `${w}x${h}:${style}:${o.color}:${o.grid}:${o.info}:${o.reflect}:${o.mode}:${typeof ACCENT === 'string' ? ACCENT : ''}`;
   if (VZ.gradKey !== gk) {                              // el color se calcula una vez, no en cada fotograma
     VZ.gradKey = gk;
     let gr;

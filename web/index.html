@@ -41,15 +41,18 @@
     </div>
 
     <header id="top">
-      <label class="search"><i data-i="search"></i><input id="search" type="search" placeholder="Buscar canciones, artistas, álbumes, géneros…" autocomplete="off"></label>
-      <select id="fStyle" aria-label="Estilo"><option value="">Todos los estilos</option></select>
+      <label class="search"><i data-i="search"></i><input id="search" type="search" placeholder="Buscar canciones, artistas, álbumes, géneros…" autocomplete="off"><div id="searchPop" hidden></div></label>
+      <select id="fStyle" aria-label="Género"><option value="">Todos los géneros</option></select>
+      <select id="fYear" aria-label="Año"><option value="">Cualquier año</option></select>
       <span class="range"><input id="fBpmMin" type="number" placeholder="BPM"><span>–</span><input id="fBpmMax" type="number" placeholder="máx"></span>
       <select id="fKey" aria-label="Tonalidad (Camelot)"><option value="">Tono</option></select>
       <label class="pill-check" id="fCompatWrap"><input id="fCompat" type="checkbox"><span id="fCompatText">Compatibles</span></label>
       <button class="ghost" id="clearFilters" aria-label="Quitar filtros" hidden><i data-i="x"></i></button>
     </header>
 
+    <div id="hubTabs" hidden></div>
     <div id="viewHead"></div>
+    <div id="vhExtra" hidden></div>
     <div id="content">
       <div id="thead"></div>
       <div id="tbody"><div id="spacer"><div id="rows"></div></div></div>
@@ -101,6 +104,7 @@
       </div>
       <button class="rec" data-cmd="rec" aria-label="Grabar la sesión: lo que suena, ya ecualizado"><i></i><span id="recTime">REC</span></button>
       <button class="lbl" data-cmd="device" aria-label="Salida de audio: elegir por dónde suena"><i data-i="speaker"></i><span>Dispositivo</span></button>
+      <button class="ic" data-cmd="viz" aria-label="Visualizador (V)"><i data-i="bars"></i></button>
       <button class="lbl" data-cmd="queue" aria-label="Cola y Sonando (Q)"><i data-i="queue"></i><span>Cola</span></button>
       <button class="ic" data-cmd="mute" aria-label="Silenciar (M)"><i data-i="volume"></i></button>
       <input class="vol" data-range="vol" type="range" min="0" max="1" step="0.01" aria-label="Volumen">
@@ -217,10 +221,6 @@
     </div>
 
     <div class="pane" data-pane="look" data-title="Apariencia">
-      <h3>Barra lateral</h3>
-      <div class="hint">Marca lo que quieres ver y usa las flechas para cambiar el orden de las secciones y de sus entradas. También puedes arrastrar las entradas en la propia barra.</div>
-      <div id="navEdit"></div>
-      <div class="row set-reset"><span></span><button type="button" class="btn" id="navReset">Restablecer la barra lateral</button></div>
       <h3>Tema y color</h3>
       <label class="row">Tema
         <select data-s="ui.theme"><option value="dark">Oscuro</option><option value="gray">Gris</option><option value="black">Negro puro</option><option value="light">Claro</option></select></label>
@@ -229,9 +229,20 @@
       <label class="row">Intensidad del tinte<span><input data-s="ui.tintAmt" type="range" min="20" max="300" step="10"><output data-o="ui.tintAmt"></output></span></label>
       <label class="row">Movimiento<small class="hint">Completo: todas las animaciones. Calma: sin destellos ni elementos que laten. Económico: sin animaciones, transiciones ni espectro pequeño; gasta menos.</small>
         <select data-s="ui.motion"><option value="full">Completo</option><option value="calm">Calma</option><option value="eco">Económico</option></select></label>
+      <label class="row">Filas de las listas de canciones<select data-s="ui.density"><option value="comfy">Cómodas</option><option value="compact">Compactas</option></select></label>
+      <h3>Idioma</h3>
+      <label class="row">Idioma<select data-s="ui.lang"><option value="es">Español</option><option value="en">English</option><option value="gl">Galego</option></select></label>
+      <h3>Barra lateral</h3>
+      <label class="row">Diseño<select data-s="ui.navStyle"><option value="new">Nueva: Biblioteca y Para ti con pestañas</option><option value="classic">Clásica: una línea por apartado</option></select></label>
+      <div id="navEditBox">
+        <div class="hint">Toca una entrada para mostrarla u ocultarla y arrástrala para cambiar el orden.</div>
+        <div id="navEdit"></div>
+        <div class="row set-reset"><span></span><button type="button" class="btn" id="navReset">Restablecer la barra lateral</button></div>
+      </div>
       <h3>Filtros junto al buscador</h3>
       <div class="hint">Al ocultar uno se quita lo que estuviera filtrando.</div>
-      <label class="row">Selector de estilo<input data-s="ui.fStyle" type="checkbox" class="sw"></label>
+      <label class="row">Selector de género<input data-s="ui.fStyle" type="checkbox" class="sw"></label>
+      <label class="row">Selector de año<input data-s="ui.fYear" type="checkbox" class="sw"></label>
       <label class="row">Rango de BPM<input data-s="ui.fBpm" type="checkbox" class="sw"></label>
       <label class="row">Tonalidad<input data-s="ui.fKey" type="checkbox" class="sw"></label>
       <label class="row">Solo las compatibles con lo que suena<input data-s="ui.fCompat" type="checkbox" class="sw"></label>
@@ -247,33 +258,42 @@
     </div>
 
     <div class="pane" data-pane="viz" data-title="Visualizador">
-      <label class="row">Respuesta
-        <select data-s="viz.mode"><option value="vivo">Viva: lo que destaca sube mucho más</option><option value="fiel">Fiel: analizador en decibelios</option></select></label>
-      <label class="row">Contraste (cuánto se separa lo que destaca del resto)<span><input data-s="viz.contrast" type="range" min="0" max="120" step="5"><output data-o="viz.contrast"></output></span></label>
-      <label class="row">Pegada (cuánto empujan los golpes; 0 = sin efecto)<span><input data-s="viz.punch" type="range" min="0" max="100" step="5"><output data-o="viz.punch"></output></span></label>
-      <label class="row">Ondulación (el golpe recorre las barras como una ola; 0 = todas a la vez)<span><input data-s="viz.wave" type="range" min="0" max="100" step="5"><output data-o="viz.wave"></output></span></label>
+      <h3>Ajuste rápido</h3>
+      <div class="hint">Elige cómo se mueve. Lo demás se puede afinar debajo.</div>
+      <div class="tiles" id="vizPresets">
+        <button type="button" data-vp="clasico"><b>Clásico</b><small>Sigue el ritmo, como un ecualizador de equipo de música</small></button>
+        <button type="button" data-vp="suave"><b>Suave</b><small>Colinas anchas que suben y bajan despacio</small></button>
+        <button type="button" data-vp="nervioso"><b>Nervioso</b><small>Barras sueltas y rápidas, mucho contraste</small></button>
+        <button type="button" data-vp="estudio"><b>Estudio</b><small>Nivel real en decibelios, con rejilla</small></button>
+      </div>
+      <h3>Aspecto</h3>
       <label class="row">Estilo
-        <select data-s="viz.style" data-num><option value="0">Barras</option><option value="3">LED (segmentos)</option><option value="1">Espejo</option><option value="2">Curva</option></select></label>
+        <select data-s="viz.style" data-num><option value="0">Barras</option><option value="3">LED</option><option value="1">Espejo</option><option value="2">Curva</option></select></label>
       <label class="row">Color
-        <select data-s="viz.color"><option value="nivel">Por nivel: verde, ámbar y rojo</option><option value="mono">Blanco</option><option value="acento">Naranja → azul</option><option value="arco">Arcoíris por frecuencia</option></select></label>
+        <select data-s="viz.color"><option value="acento">Principal → azul</option><option value="nivel">Por nivel</option><option value="mono">Blanco</option><option value="arco">Arcoíris</option></select></label>
       <label class="row">Número de bandas
         <select data-s="viz.bars" data-num><option value="0">Automático según el ancho</option><option value="31">31 (tercios de octava)</option><option value="48">48</option><option value="64">64</option><option value="96">96</option><option value="128">128</option><option value="180">180</option></select></label>
+      <label class="row">Topes que aguantan y caen<input data-s="viz.peaks" type="checkbox" class="sw"></label>
+      <label class="row">Reflejo<input data-s="viz.reflect" type="checkbox" class="sw"></label>
       <label class="row">Título y progreso de la canción<input data-s="viz.info" type="checkbox" class="sw"></label>
+      <h3>Movimiento</h3>
+      <label class="row" data-ritmo>Ondulación<small class="hint">Cada pico arrastra a sus vecinas y forma colinas. 0 = barras sueltas.</small><span><input data-s="viz.wave" type="range" min="0" max="100" step="5"><output data-o="viz.wave"></output></span></label>
+      <label class="row" data-ritmo>Contraste<small class="hint">Cuánto destaca lo fuerte sobre lo demás.</small><span><input data-s="viz.contrast" type="range" min="0" max="120" step="5"><output data-o="viz.contrast"></output></span></label>
+      <label class="row">Caída<small class="hint">Tiempo que tarda una barra en bajar del todo.</small><span><input data-s="viz.fall" type="range" min="150" max="1500" step="50"><output data-o="viz.fall"></output></span></label>
       <details class="adv"><summary>Avanzado</summary>
+      <label class="row">Respuesta
+        <select data-s="viz.mode"><option value="ritmo">Ritmo: nivel relativo, sigue los golpes</option><option value="fiel">Estudio: nivel real en decibelios</option></select></label>
       <label class="row" data-fiel>Margen visible (de la barra más alta al suelo)
         <select data-s="viz.range" data-num><option value="48">48 dB · solo lo fuerte</option><option value="60">60 dB · normal</option><option value="72">72 dB · con detalle</option><option value="90">90 dB · hasta lo más débil</option></select></label>
       <label class="row">Ganancia (sube o baja todo el dibujo)<span><input data-s="viz.gain" data-snap="0" type="range" min="-12" max="18" step="1"><output data-o="viz.gain"></output></span></label>
       <label class="row">Subida (menos = más nervioso)<span><input data-s="viz.rise" type="range" min="5" max="120" step="5"><output data-o="viz.rise"></output></span></label>
-      <label class="row">Caída (tiempo en bajar 20 dB)<span><input data-s="viz.fall" type="range" min="150" max="1500" step="50"><output data-o="viz.fall"></output></span></label>
-      <label class="row">Topes que aguantan y caen<input data-s="viz.peaks" type="checkbox" class="sw"></label>
-      <label class="row">Marcas de frecuencia (y de dB en Fiel)<input data-s="viz.grid" type="checkbox" class="sw"></label>
+      <label class="row">Marcas de frecuencia (y de dB en Estudio)<input data-s="viz.grid" type="checkbox" class="sw"></label>
       <label class="row">Suavizar entre bandas vecinas<input data-s="viz.blend" type="checkbox" class="sw"></label>
-      <label class="row">Reflejo<input data-s="viz.reflect" type="checkbox" class="sw"></label>
-      <label class="row">Calidad de imagen
+      <label class="row">Calidad de imagen<small class="hint">Más calidad gasta más memoria gráfica.</small>
         <select data-s="viz.quality"><option value="alta">Alta</option><option value="media">Equilibrada</option><option value="baja">Rendimiento</option></select></label>
       <label class="row">Pausar el análisis de la biblioteca mientras está abierto<input data-s="viz.pauseAn" type="checkbox" class="sw"></label>
       </details>
-      <div class="row set-reset"><span class="hint">De 20 Hz a la izquierda a 20 kHz a la derecha. Doble clic en el visualizador: pantalla completa.</span><button type="button" class="btn" id="sVizReset">Valores de fábrica</button></div>
+      <div class="row set-reset"><span class="hint">Doble clic en el visualizador: pantalla completa.</span><button type="button" class="btn" id="sVizReset">Valores de fábrica</button></div>
     </div>
 
     <div class="pane" data-pane="help" data-title="Atajos y ayuda">
@@ -333,6 +353,11 @@
 <div id="menu" hidden></div>
 <div id="toast" hidden></div>
 <input type="file" id="eqFile" accept=".json,application/json" hidden>
+<script src="i18n.js"></script>
+<script src="i18n-ui.js"></script>
+<script src="i18n-app1.js"></script>
+<script src="i18n-app2.js"></script>
+<script>try { I18N.start((JSON.parse(localStorage.getItem("cabina") || "{}").ui || {}).lang); } catch (e) { /* sin ajustes guardados: español */ }</script>
 <script src="engine.js"></script>
 <script src="viz.js"></script>
 <script src="eq.js"></script>

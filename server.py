@@ -25,7 +25,7 @@ import analysis
 
 # Empaquetada con PyInstaller, los archivos de la app están en la carpeta temporal _MEIPASS.
 FROZEN = getattr(sys, "frozen", False)
-VERSION = "0.9.1"
+VERSION = "0.11.0"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB = ROOT / "web"
 DATA = Path(os.environ.get("CABINA_DATA", Path.home() / ".cabina"))
@@ -1149,9 +1149,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({"ids": playlist_ids(p[14:])})
             if p == "/api/health":
                 return self.send(library_health())
-            if p == "/api/stats":      # reproducciones del último año, con su fecha
-                return self.send({"log": [[int(ts), tid] for ts, tid in
-                                          q("SELECT ts,track FROM play_log WHERE ts>? ORDER BY ts", (time.time() - 366 * 86400,))]})
+            if p == "/api/stats":      # todas las reproducciones con fecha (para estadísticas y listas de «lo más escuchado»)
+                return self.send({"log": [[int(ts), tid] for ts, tid in q("SELECT ts,track FROM play_log ORDER BY ts")]})
             if p.startswith("/api/rec/file/"):
                 return self.rec_file(p[14:])
             return self.static(p)

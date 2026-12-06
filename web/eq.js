@@ -94,7 +94,7 @@ function renderEq() {
       </div>
     </div>
     ${bands}
-    ${e.mode === 'graphic' ? '<div class="hint eq-help">Arrastra los puntos de la curva o usa los deslizadores. Afecta a todo lo que suena; el EQ de cada plato sigue aparte.</div>' : ''}`;
+    `;
   const cv = $('#eqCv');
   new ResizeObserver(() => { EQ.cw = cv.clientWidth; EQ.ch = cv.clientHeight; }).observe(cv);
   EQ.cw = cv.clientWidth; EQ.ch = cv.clientHeight;

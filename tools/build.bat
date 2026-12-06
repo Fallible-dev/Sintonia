@@ -5,7 +5,7 @@ rem Trabaja en %TEMP%\cabina-build para no chocar con OneDrive u otros sincroniz
 rem Resultado:  %TEMP%\cabina-build\dist\Sintonia\Sintonia.exe   y   dist\Sintonia-<version>-windows.zip
 rem Despues, para el instalador: compilar tools\installer.iss con Inno Setup.
 setlocal
-set VERSION=0.9.1
+set VERSION=0.11.0
 set OUT=%TEMP%\cabina-build
 cd /d "%~dp0.."
 python -m PyInstaller --noconfirm --clean --windowed --name Sintonia --icon "%CD%\Cabina.ico" ^

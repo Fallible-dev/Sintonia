@@ -31,7 +31,7 @@ Genera `dist\Sintonia-Setup-<versión>.exe`. Instala por usuario, sin permisos d
    git remote add origin https://github.com/<usuario>/sintonia.git
    git push -u origin main
    ```
-3. En GitHub: Releases → «Draft a new release» → etiqueta `v0.9.1` → adjunta `Sintonia-Setup-0.9.1.exe` y el `.zip` → publicar.
+3. En GitHub: Releases → «Draft a new release» → etiqueta `v0.11.0` → adjunta `Sintonia-Setup-0.11.0.exe` y el `.zip` → publicar.
 
 Los binarios no van dentro del repositorio (`dist/` está en `.gitignore`); se adjuntan a la *release*.
 
