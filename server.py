@@ -25,7 +25,7 @@ import analysis
 
 # Empaquetada con PyInstaller, los archivos de la app están en la carpeta temporal _MEIPASS.
 FROZEN = getattr(sys, "frozen", False)
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB = ROOT / "web"
 DATA = Path(os.environ.get("CABINA_DATA", Path.home() / ".cabina"))
@@ -1474,6 +1474,20 @@ def show_window():
 def own_window(url):
     """Ventana propia con WebView2 (pywebview): Windows la ve como Sintonía, no como Edge.
     Bloquea hasta que se cierra. Devuelve False si pywebview no está o no arranca."""
+    if FROZEN and os.name == "nt":
+        # Descargada de internet y descomprimida, Windows marca cada archivo («Zone.Identifier») y .NET se niega
+        # a cargar las bibliotecas de la ventana: se abriría en Edge, con su barra. Se quita la marca de los
+        # archivos de la propia aplicación (los del usuario no se tocan).
+        try:
+            base = os.path.dirname(os.path.abspath(sys.executable))
+            for r, _, fs in os.walk(base):
+                for f in fs:
+                    try:
+                        os.remove(os.path.join(r, f) + ":Zone.Identifier")
+                    except OSError:
+                        pass
+        except Exception:
+            pass
     try:
         import webview
     except ImportError:
