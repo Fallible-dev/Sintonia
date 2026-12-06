@@ -1087,15 +1087,21 @@ html.m-eco #nwSpec { display: none; }
 #mixText { height: auto; line-height: 14px; }
 #mixText:empty { display: none; }
 /* ------------------------------------------------------------ 0.10.0 · cabecera de lista/álbum/artista que se pliega al bajar */
-#viewHead.compact { align-items: center; flex-wrap: nowrap; padding: 0 20px 8px; min-height: 0; row-gap: 0; }
-#viewHead.compact .vh-cover { width: 40px !important; height: 40px !important; border-radius: 5px; box-shadow: none; }
+/* --k va de 0 (cabecera entera) a 1 (miniatura) según lo que se ha desplazado la lista: todo encoge a la vez, sin saltos */
+#main { --k: 0; }
+#viewHead { padding: calc(6px * (1 - var(--k))) 20px calc(14px - 6px * var(--k)); min-height: calc(62px * (1 - var(--k))); }
+#viewHead .vh-cover { width: calc(108px - 68px * var(--k)); height: calc(108px - 68px * var(--k)); }
+#viewHead.list .vh-cover { width: calc(148px - 108px * var(--k)); height: calc(148px - 108px * var(--k)); }
+#viewHead h1 { font-size: calc(26px - 8px * var(--k)); }
+#viewHead.list h1 { font-size: calc(34px - 16px * var(--k)); }
+#viewHead .vh-kind, #viewHead .vh-sub, #viewHead .vh-descr { opacity: calc(1 - 1.5 * var(--k)); max-height: calc(23px * (1 - var(--k))); overflow: hidden; }
+#viewHead .vh-sub { margin-top: calc(3px * (1 - var(--k))); }
+#viewHead .vh-descr { margin-top: calc(4px * (1 - var(--k))); }
+#viewHead.list { row-gap: calc(12px * (1 - var(--k))); }
+#viewHead.compact .vh-cover { box-shadow: none; }
 #viewHead.compact .vh-cover > svg.i { width: 18px; height: 18px; }
 #viewHead.compact .vh-cover.edit span { display: none; }
-#viewHead.compact h1 { font-size: 18px !important; }
-#viewHead.compact .vh-kind, #viewHead.compact .vh-sub, #viewHead.compact .vh-descr { display: none; }
-#viewHead.compact .vh-acts { flex-wrap: nowrap; justify-content: flex-end; }
-#viewHead.compact .vh-acts .btn { padding: 4px 11px; font-size: 12.5px; }
-#viewHead.compact.list .vh-text { flex: 1 1 0; }
+#vhExtra { max-height: calc(176px * (1 - var(--k))); opacity: calc(1 - 1.4 * var(--k)); padding-bottom: calc(12px * (1 - var(--k))); overflow-y: hidden; }
 
 /* ------------------------------------------------------------ 0.11.0 · barra nueva, pestañas y años */
 #nav .nav-hub { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 7px 10px; border-radius: 7px; color: var(--muted); white-space: nowrap; overflow: hidden; }
@@ -1134,7 +1140,7 @@ html.dense #app:not([data-mode="dj"]) .tr .t2 { flex: 1 1 0; min-width: 0; font-
 #vhExtra b { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #vhExtra small { font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #vhExtra button:hover b { color: var(--accent); }
-#viewHead.compact + #vhExtra { display: none; }
+#viewHead.compact + #vhExtra { visibility: hidden; }
 /* cola: lo que suena, en una tarjeta; lo que se arrastra, más claro */
 .qi.now { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 0 12px; padding: 9px; background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; }
 .qi.now .th { width: 54px; height: 54px; border-radius: 7px; }
@@ -1167,3 +1173,18 @@ html.nav-new #navEditBox { display: none; }
 /* «Me gusta», la primera de las listas */
 #nav .nav-liked .nl-cv { background: linear-gradient(135deg, var(--accent), #b0306a); color: #fff; }
 #nav .nav-liked .nl-cv svg.i { color: #fff !important; fill: currentColor; width: 13px; height: 13px; }
+/* en una lista los botones van en su propia fila y, al plegarse, suben y se deslizan a la derecha del título (sin cambiar de fila de golpe) */
+#app:not([data-mode="dj"]) #viewHead.list .vh-acts { flex: 0 0 100%; flex-wrap: nowrap; justify-content: flex-start; margin-top: calc(-37px * var(--k) * var(--fit, 1)); min-width: 0; pointer-events: none; }
+#app:not([data-mode="dj"]) #viewHead.list .vh-acts > * { pointer-events: auto; flex: none; }
+#app:not([data-mode="dj"]) #viewHead.list .vh-acts::before { content: ""; flex: calc(var(--k) * var(--fit, 1)) 1 0px; margin-right: -8px; }
+#app:not([data-mode="dj"]) #viewHead.list .vh-text { padding-right: calc(var(--aw, 0px) * var(--k) * var(--fit, 1)); }
+#app:not([data-mode="dj"]) #viewHead.list { row-gap: calc(12px - 12px * var(--k) * var(--fit, 1) - 4px * var(--k)); }
+#app:not([data-mode="dj"]) #viewHead.list .vh-acts { overflow-x: auto; scrollbar-width: none; }
+/* preguntas de la aplicación (crear, renombrar, borrar…) */
+#askDlg { width: min(430px, 92vw); }
+#askDlg form { padding: 22px 22px 18px; display: grid; gap: 14px; }
+#askMsg { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--text); }
+#askIn { width: 100%; background: var(--surface2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; color: var(--text); font: inherit; }
+#askIn:focus { outline: none; border-color: var(--accent); }
+.ask-btns { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.btn.primary.danger { background: #d9463c; border-color: #d9463c; color: #fff; }

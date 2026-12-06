@@ -199,7 +199,7 @@ function baseTracks() {
     case 'forgot': { const lim = Date.now() / 1000 - 180 * 86400; list = all.filter(t => t.plays > 0 && t.lastPlayed < lim).sort((a, b) => a.lastPlayed - b.lastPlayed).slice(0, 300); break; }
     case 'mix':
       list = cur ? all.filter(t => (mixMap.get(t.id) || 0) >= 35).sort((a, b) => mixMap.get(b.id) - mixMap.get(a.id)).slice(0, 300) : [];
-      info.sub = cur ? `Lo que mejor mezcla con «${cur.title}»` : 'Pon una canción y aquí verás con qué mezclarla';
+      info.sub = cur ? `Lo que mejor mezcla con «${esc(cur.title)}»` : 'Pon una canción y aquí verás con qué mezclarla';
       break;
     case 'list': list = (viewIds || []).map(id => T.get(id)).filter(Boolean); info = { title: v.name, kind: 'Lista' }; break;
     case 'ids': list = v.ids.map(id => T.get(id)).filter(Boolean); info = { title: v.name, kind: v.kind || 'Revisión', sub: v.sub }; break;
@@ -297,7 +297,7 @@ function renderViewHead() {
   if (L) acts += `<button class="btn ${isPinned(L.id) ? 'on' : ''}" data-vh="pin">${icon('pin')}${isPinned(L.id) ? 'Fijada' : 'Fijar'}</button>`;
   if (L && L.kind === 'smart') acts += `<button class="btn" data-vh="rules">${icon('spark')}Editar reglas</button>`;
   if (L) acts += `<button class="btn" data-vh="export">Exportar .m3u</button>`;
-  if (mine) acts += `<button class="btn" data-vh="delete">Borrar lista</button>`;
+  if (L) acts += `<button class="btn" data-vh="delete">${L.kind === 'file' ? 'Quitar lista' : 'Borrar lista'}</button>`;
   let cover = i.cover ? `<div class="vh-cover ${i.round ? 'round' : ''}" style="background-image:url(/api/cover/${i.cover}?s=400)"></div>` : '';
   if (L) {                                               // carátula propia, o el mosaico de sus primeras canciones
     const imgs = L.cover ? `<img src="/api/listcover/${L.id}?v=${L.cover}" alt="">` : (L.covers.length === 4 ? L.covers : L.covers.slice(0, 1)).map(c => `<img src="/api/cover/${c}?s=400" onerror="this.remove()" alt="">`).join('');
@@ -403,11 +403,12 @@ $('#viewHead').onclick = async e => {
   else if (v === 'cover') pickListCover();
   else if (v === 'nocover') { await post('/api/listmeta', { id: view.id, cover: '' }); await loadLists(); renderViewHead(); }
   else if (v === 'pin') togglePin(view.id);
-  else if (v === 'delete' && confirm(`¿Borrar la lista «${view.name}»? Las canciones no se tocan.`)) { await post(`/api/playlist/${view.id}/delete`); await loadLists(); setView({ type: 'lists' }); }
+  else if (v === 'delete') { if (await deleteList(view.id)) setView({ type: 'lists' }); }
+  else if (v === 'restorem3u') { const r = await post('/api/filelist/restore'); await loadLists(); refresh(); toast(r && r.n === 1 ? 'Lista recuperada' : 'Listas recuperadas'); }
   else if (v === 'rules') smartOpen(view.id);
   else if (v === 'newsmart') smartOpen(null);
   else if (v === 'export') exportM3u(view.name, shown);
-  else if (v === 'newlist') { const n = prompt('Nombre de la nueva lista'); if (n && n.trim()) { await post('/api/playlists', { name: n }); await loadLists(); refresh(); } }
+  else if (v === 'newlist') { if (await makeList(await askText('Nombre de la nueva lista', '', 'Crear'))) refresh(); }
 };
 
 /* ------------------------------------------------------------ columnas configurables */
@@ -567,11 +568,11 @@ window.addEventListener('resize', () => waveImgs.clear());
 const GSORT = {
   albums: [['name', 'Nombre'], ['artist', 'Artista'], ['year', 'Año'], ['n', 'N.º de canciones'], ['added', 'Añadido hace poco']],
   artists: [['name', 'Nombre'], ['n', 'N.º de canciones']],
-  lists: [['manual', 'Mi orden (arrastra)'], ['name', 'Nombre'], ['n', 'N.º de canciones']],
+  lists: [['manual', 'Mi orden (arrastra)'], ['created', 'Creadas hace poco'], ['name', 'Nombre'], ['n', 'N.º de canciones']],
   styles: [['n', 'N.º de canciones'], ['name', 'Nombre']],
   years: [['year', 'Año'], ['n', 'N.º de canciones']],
 };
-const GDESC = { year: 1, n: 1, added: 1 };
+const GDESC = { year: 1, n: 1, added: 1, created: 1 };
 function gsort(type) { const k = GSORT[type][0][0]; return S.gridSort[type] || { k, dir: GDESC[k] ? -1 : 1 }; }
 function sortGrid(list, type, get) {
   const { k, dir } = gsort(type), f = get[k] || get.name, cmp = new Intl.Collator('es', { sensitivity: 'base', numeric: true }).compare;
@@ -598,9 +599,9 @@ function renderGrid() {
     html = list.map(a => `<div class="card round" data-go="artist" data-key="${esc(a.name)}"><div class="cv">${icon('user')}<img loading="lazy" src="/api/cover/${a.cover}?s=240" onerror="this.remove()" alt=""></div><b>${esc(a.name)}</b><small>${a.n} ${a.n === 1 ? 'canción' : 'canciones'}</small></div>`).join('');
   } else if (type === 'lists') {
     let list = lists.filter(l => !words || qTest(GQ, plain(l.name)));
-    list = gsort(type).k === 'manual' ? orderedLists(list) : sortGrid(list, type, { name: l => l.name, n: l => l.count });
+    list = gsort(type).k === 'manual' ? orderedLists(list) : sortGrid(list, type, { name: l => l.name, n: l => l.count, created: l => l.created || 0 });
     n = list.length;
-    html = list.map(l => `<div class="card" data-go="list" data-key="${l.id}"><div class="cv ${l.covers.length === 4 && !l.cover ? 'mosaic' : ''}">${icon('playlist')}${l.cover ? `<img loading="lazy" draggable="false" src="/api/listcover/${l.id}?v=${l.cover}" onerror="this.remove()" alt="">` : (l.covers.length === 4 ? l.covers : l.covers.slice(0, 1)).map(c => `<img loading="lazy" draggable="false" src="/api/cover/${c}?s=400" onerror="this.remove()" alt="">`).join('')}</div><b>${esc(l.name)}</b>${isPinned(l.id) ? `<span class="pinned">${icon('pin')}</span>` : ''}<small>${nf(l.count)} ${l.count === 1 ? 'canción' : 'canciones'}${l.kind === 'user' ? '<span class="tag">tuya</span>' : ''}</small></div>`).join('');
+    html = list.map(l => `<div class="card" data-go="list" data-key="${l.id}"><div class="cv ${l.covers.length === 4 && !l.cover ? 'mosaic' : ''}">${icon('playlist')}${l.cover ? `<img loading="lazy" draggable="false" src="/api/listcover/${l.id}?v=${l.cover}" onerror="this.remove()" alt="">` : (l.covers.length === 4 ? l.covers : l.covers.slice(0, 1)).map(c => `<img loading="lazy" draggable="false" src="/api/cover/${c}?s=400" onerror="this.remove()" alt="">`).join('')}</div><b>${esc(l.name)}</b>${isPinned(l.id) ? `<span class="pinned">${icon('pin')}</span>` : ''}<small>${nf(l.count)} ${l.count === 1 ? 'canción' : 'canciones'}${l.kind === 'user' ? '<span class="tag">tuya</span>' : l.kind === 'smart' ? '<span class="tag">automática</span>' : ''}</small></div>`).join('');
   } else if (type === 'years') {
     const Y = yearStats(), decs = new Map();
     for (const [y, s] of Y) if (y) decs.set(y - y % 10, (decs.get(y - y % 10) || 0) + s.n);
@@ -620,7 +621,7 @@ function renderGrid() {
   $('#viewHead').innerHTML = `<div class="vh-text"><h1>${NAMES[type]}</h1><div class="vh-sub">${nf(n)}${type === 'styles' ? ' géneros' : type === 'albums' && !words ? ' álbumes' : type === 'lists' ? ' listas' : type === 'years' ? ' años' : ''}</div></div>`
     + `<div class="vh-acts">${hubHtml()}<label class="vh-sort">Ordenar<select data-gs>${GSORT[type].map(([k, nm]) => `<option value="${k}" ${k === gs.k ? 'selected' : ''}>${nm}</option>`).join('')}</select></label>`
     + (gs.k === 'manual' ? '' : `<button class="btn" data-vh="gdir" aria-label="Invertir el orden">${gs.dir > 0 ? '▴ Ascendente' : '▾ Descendente'}</button>`)
-    + (type === 'lists' ? `<button class="btn" data-vh="newlist">${icon('plus')}Nueva lista</button><button class="btn" data-vh="newsmart">${icon('spark')}Lista automática</button>` : '') + '</div>';
+    + (type === 'lists' ? `<button class="btn" data-vh="newlist">${icon('plus')}Nueva lista</button><button class="btn" data-vh="newsmart">${icon('spark')}Lista automática</button>${HIDDEN_LISTS ? `<button class="btn" data-vh="restorem3u">Recuperar listas .m3u</button>` : ''}` : '') + '</div>';
   $('#empty').hidden = true;
   /* la rejilla se dibuja por tramos: con mil álbumes, cargar todas las carátulas de golpe gasta cientos de MB */
   const cards = html ? html.split(/(?=<div class="card)/) : [];
@@ -632,7 +633,11 @@ let GRID_REST = [];
   const vh = $('#viewHead');
   const onScroll = e => {                                    // al bajar, la cabecera (carátula, descripción) se pliega en una franja fina
     const el = e.target, st = el.scrollTop;
-    if (st > 70 && el.scrollHeight - el.clientHeight > 320) vh.classList.add('compact'); else if (st < 6) vh.classList.remove('compact');
+    if (st < 4 || vh._can == null) vh._can = el.scrollHeight - el.clientHeight > 320;   // con poco que desplazar no se pliega (bailaría)
+    const k = vh._can ? Math.min(1, st / 130) : 0;           // 0 = cabecera entera, 1 = miniatura; todo lo de en medio, de forma continua
+    if (vh._aw == null) { const a = $('.vh-acts', vh); vh._aw = a ? [...a.children].reduce((w, b) => w + b.offsetWidth + 8, 8) : 0; $('#main').style.setProperty('--aw', vh._aw + 'px');
+      $('#main').style.setProperty('--fit', vh.clientWidth - vh._aw > 330 ? 1 : 0); }   // en una ventana estrecha los botones no caben junto al título: se quedan en su fila
+    $('#main').style.setProperty('--k', k.toFixed(3)); vh.classList.toggle('compact', k >= 1);
     if (el.id === 'grid' && GRID_REST.length && st + el.clientHeight > el.scrollHeight - 900) el.insertAdjacentHTML('beforeend', GRID_REST.splice(0, 120).join(''));
   };
   $('#tbody').addEventListener('scroll', onScroll, { passive: true });
@@ -664,7 +669,7 @@ const vhist = [{ type: 'songs' }];
 let vpos = 0;
 const sameView = (a, b) => a && b && a.type === b.type && a.key === b.key && a.id === b.id && a.to === b.to;
 async function setView(v, keep) {
-  $('#searchPop').hidden = true; $('#viewHead').classList.remove('compact');
+  $('#searchPop').hidden = true; $('#viewHead').classList.remove('compact'); $('#viewHead')._can = null; $('#viewHead')._aw = null; $('#main').style.setProperty('--fit', 1); $('#main').style.setProperty('--k', 0);
   if (v.type === 'viz') return setViz(!VZ.on);
   if (VZ.on) setViz(false);
   if (!keep && !sameView(v, vhist[vpos])) { vhist.splice(vpos + 1); vhist.push(v); if (vhist.length > 80) vhist.shift(); vpos = vhist.length - 1; }
@@ -745,8 +750,9 @@ function listMenu(id, x, y) {
   const l = lists.find(q => q.id === id);
   if (!l) return;
   popMenu(`<div class="mt">${esc(l.name)}</div><button data-act="open">${icon('open')}Abrir</button><button data-act="play">${icon('play')}Reproducir</button>
-    <button data-act="pin">${icon('pin')}${isPinned(id) ? 'Quitar de la barra lateral' : 'Fijar en la barra lateral'}</button>`, x, y, async act => {
+    <button data-act="pin">${icon('pin')}${isPinned(id) ? 'Quitar de la barra lateral' : 'Fijar en la barra lateral'}</button><hr><button data-act="del">${icon('x')}${l.kind === 'file' ? 'Quitar lista' : 'Borrar lista'}</button>`, x, y, async act => {
     if (act === 'pin') return togglePin(id);
+    if (act === 'del') { if (await deleteList(id)) { if (view.type === 'list' && view.id === id) setView({ type: 'lists' }); else refresh(); } return; }
     await setView({ type: 'list', id, name: l.name });
     if (act === 'play' && shown.length) { setShuffle(false); playFrom(shown[0]); }
   });
@@ -815,7 +821,7 @@ function navMenu(x, y) {
     const hub = e.target.closest('[data-hub]');
     if (hub) { const h = HUBS[hub.dataset.hub], last = S.hub && S.hub[hub.dataset.hub]; return setView({ type: h[2].includes(last) || h[3].includes(last) ? last : h[2][0] }); }
     if (e.target.closest('[data-lists]')) return setView({ type: 'lists' });
-    if (e.target.closest('[data-newlist]')) { const n = prompt('Nombre de la nueva lista'); if (n && n.trim()) post('/api/playlists', { name: n }).then(loadLists); return; }
+    if (e.target.closest('[data-newlist]')) { askText('Nombre de la nueva lista', '', 'Crear').then(makeList).then(id => { if (id && view.type === 'lists') refresh(); }); return; }
     const b = e.target.closest('[data-view]');
     if (!b) return;
     if (b.dataset.list) setView({ type: 'list', id: b.dataset.list, name: (lists.find(l => l.id === b.dataset.list) || {}).name || 'Lista' });
@@ -957,11 +963,11 @@ async function doAction(act, t) {
   } else if (act === 'goAlbum') setView({ type: 'album', key: t.akey });
   else if (act === 'goArtist') setView({ type: 'artist', key: t.artist });
   else if (act === 'genre') {
-    const g = prompt('Género (afecta a con qué se mezcla). Solo se guarda en Sintonía, no en el archivo.', t.genre || '');
+    const g = await askText('Género (afecta a con qué se mezcla). Solo se guarda en Sintonía, no en el archivo.', t.genre || '', 'Guardar');
     if (g != null) { await post('/api/genre', { ids, genre: g }); await pull(); toast('Género actualizado'); }
   } else if (act === 'newlist') {
-    const n = prompt('Nombre de la nueva lista');
-    if (n && n.trim()) { const r = await post('/api/playlists', { name: n }); await post(`/api/playlist/${r.id}/add`, { ids }); loadLists(); toast('Lista creada'); }
+    const id = await makeList(await askText('Nombre de la nueva lista', '', 'Crear'));
+    if (id) { await post(`/api/playlist/${id}/add`, { ids }); loadLists(); toast('Lista creada'); }
   } else if (act.startsWith('list:')) { await post(`/api/playlist/${act.slice(5)}/add`, { ids }); toast('Añadida a la lista'); }
   else if (act === 'totop' || act === 'tobottom') {
     const rest = viewIds.filter(id => !ids.includes(id));
@@ -971,7 +977,58 @@ async function doAction(act, t) {
 }
 
 /* ------------------------------------------------------------ listas */
-async function loadLists() { lists = await api('/api/playlists'); lists.forEach(l => { if (l.kind === 'smart') smartFill(l); }); renderNav(); if (view.type === 'lists') refresh(); }
+/* Preguntas dentro de la propia aplicación (en vez de los cuadros del navegador, que enseñan «localhost dice»).
+   ask() devuelve 'ok', 'extra' o null; con campo de texto, el texto escrito o null. */
+function ask(msg, o = {}) {
+  return new Promise(done => {
+    const d = $('#askDlg'), inp = $('#askIn'), ok = $('[data-a=ok]', d), ex = $('[data-a=extra]', d);
+    $('#askMsg').textContent = msg;
+    inp.hidden = o.input == null; inp.value = o.input || '';
+    ok.textContent = o.ok || 'Aceptar'; ok.classList.toggle('danger', !!o.danger);
+    ex.hidden = !o.extra; ex.textContent = o.extra || '';
+    $('[data-a=cancel]', d).textContent = o.cancel || 'Cancelar';
+    let res = null;
+    d.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); res = b.dataset.a === 'cancel' ? null : b.dataset.a; d.close(); };
+    d.onsubmit = e => { e.preventDefault(); res = 'ok'; d.close(); };
+    d.onclose = () => done(res === 'ok' && o.input != null ? inp.value : res);
+    d.showModal();
+    (o.input != null ? inp : ok).focus(); if (o.input != null) inp.select();
+  });
+}
+const askText = (msg, def = '', ok) => ask(msg, { input: def, ok });
+const askOk = async (msg, ok, danger) => (await ask(msg, { ok, danger })) === 'ok';
+/* Crea una lista (normal o automática). Si ya hay una con ese nombre, pregunta si se sustituye o se hace otra. */
+async function makeList(name, rules) {
+  name = String(name || '').trim().slice(0, 80);
+  if (!name) return null;
+  const same = n => lists.find(l => l.kind !== 'file' && l.name.trim().toLowerCase() === n.toLowerCase());
+  const old = same(name);
+  if (old) {
+    const c = await ask(`Ya tienes una lista llamada «${old.name}». ¿Quieres sustituirla o crear otra?`, { ok: 'Sustituir', extra: 'Crear otra' });
+    if (!c) return null;
+    if (c === 'extra') { let k = 2; while (same(`${name} (${k})`)) k++; name = `${name} (${k})`; }
+    else if (rules && old.kind === 'smart') { await post('/api/smart', { id: old.id, name, rules }); await loadLists(); return old.id; }
+    else {
+      if (old.kind === 'smart') await post('/api/smart/delete', { id: old.id }); else await post(`/api/playlist/${old.id}/delete`);
+      if (Array.isArray(S.navLists) && S.navLists.includes(old.id)) { S.navLists = S.navLists.filter(x => x !== old.id); save(); }
+    }
+  }
+  const r = rules ? await post('/api/smart', { name, rules }) : await post('/api/playlists', { name });
+  await loadLists();
+  return r && r.id;
+}
+let HIDDEN_LISTS = 0;
+/* Borra una lista propia o automática; una que viene de un archivo .m3u solo se quita de la vista (el archivo no se toca). */
+async function deleteList(id) {
+  const L = lists.find(l => l.id === id);
+  if (!L) return false;
+  if (!await askOk(L.kind === 'file' ? `¿Quitar la lista «${L.name}» de Sintonía? El archivo .m3u no se borra: puedes recuperarla desde Listas.` : `¿Borrar la lista «${L.name}»? Las canciones no se tocan.`, L.kind === 'file' ? 'Quitar' : 'Borrar', true)) return false;
+  if (L.kind === 'file') await post('/api/filelist/hide', { id }); else if (L.kind === 'smart') await post('/api/smart/delete', { id }); else await post(`/api/playlist/${id}/delete`);
+  if (Array.isArray(S.navLists) && S.navLists.includes(id)) { S.navLists = S.navLists.filter(x => x !== id); save(); }
+  await loadLists();
+  return true;
+}
+async function loadLists() { lists = await api('/api/playlists'); try { HIDDEN_LISTS = (await api('/api/filelists/hidden')).n || 0; } catch (e) { HIDDEN_LISTS = 0; } lists.forEach(l => { if (l.kind === 'smart') smartFill(l); }); renderNav(); if (view.type === 'lists') refresh(); }
 /* ------------------------------------------------------------ búsqueda que perdona acentos y erratas
    Cada palabra buscada vale si aparece tal cual (sin acentos ni mayúsculas); si no aparece en ninguna canción,
    se aceptan las palabras de la biblioteca que se le parecen (una letra de diferencia, o dos si es larga). */
@@ -1482,7 +1539,7 @@ function drawWave(cv, t, time, dur, plan, full, extra) {
   }
   if (t.status === 1) {
     g.font = `600 ${9 * dpr}px Segoe UI`;
-    for (const [pos, label] of [[t.intro > t.start + 1 ? t.intro : null, 'IN'], [t.outro < t.end - 1 ? t.outro : null, 'OUT']]) {
+    if (S.mode === 'dj') for (const [pos, label] of [[t.intro > t.start + 1 ? t.intro : null, 'IN'], [t.outro < t.end - 1 ? t.outro : null, 'OUT']]) {
       if (pos == null) continue;
       const x = pos / dur * w;
       g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x, 0, dpr, h);
@@ -2009,10 +2066,9 @@ $('#statsPage').addEventListener('click', async e => {
     const [, , label, rule] = statsRange(STATS.per), name = 'Lo más escuchado de ' + label;
     if (s.dataset.st === 'open') { const ids = topIds(rule, 50); setView({ type: 'ids', ids, name, kind: 'Estadísticas', sub: `${nf(ids.length)} canciones, de más a menos reproducciones` }); }
     else {                                                  // lista automática: se recalcula sola con lo que vayas escuchando
-      const r = await post('/api/smart', { name, rules: { top: rule, limit: 50 } });
-      await loadLists();
-      toast(`Lista creada: «${name}»`);
-      if (r && r.id) setView({ type: 'list', id: r.id, name });
+      const id = await makeList(name, { top: rule, limit: 50 });
+      const L = id && lists.find(l => l.id === id);
+      if (L) { toast(`Lista creada: «${L.name}»`); setView({ type: 'list', id, name: L.name }); }
     }
   }
 });
@@ -2708,13 +2764,14 @@ $('#smAdd').onclick = () => { smEdit.rules.push({ f: 'energy', op: 'ge', v: 7 })
 ['#smMatch', '#smSort', '#smLimit'].forEach(s => $(s).addEventListener('input', smartCount));
 $('#smSave').onclick = async () => {
   const name = $('#smName').value.trim() || 'Lista automática';
-  const r = await post('/api/smart', { id: smEdit.id, name, rules: smCur() });
+  const id = smEdit.id ? (await post('/api/smart', { id: smEdit.id, name, rules: smCur() })).id : await makeList(name, smCur());
+  if (!id) return;
   $('#smartDlg').close();
   await loadLists();
-  setView({ type: 'list', id: r.id, name });
+  setView({ type: 'list', id, name: (lists.find(l => l.id === id) || { name }).name });
 };
 $('#smDel').onclick = async () => {
-  if (!smEdit.id || !confirm('¿Borrar esta lista automática? Las canciones no se tocan.')) return;
+  if (!smEdit.id || !await askOk('¿Borrar esta lista automática? Las canciones no se tocan.', 'Borrar', true)) return;
   await post('/api/smart/delete', { id: smEdit.id });
   $('#smartDlg').close();
   await loadLists();
@@ -2792,7 +2849,7 @@ $('#sSleep').onchange = e => { setSleep(+e.target.value); $('#sSleepLeft').textC
 $('#sVizReset').onclick = () => { S.viz = Object.assign({}, VZ_DEF); save(); fillSettings(); };
 $('#vizPresets').onclick = e => { const b = e.target.closest('[data-vp]'); if (b) { Object.assign(S.viz, VZ_PRESETS[b.dataset.vp]); save(); fillSettings(); } };
 $('#sQuit').onclick = async () => {
-  if (!confirm('¿Cerrar Sintonía? Se detienen la música y el análisis.')) return;
+  if (!await askOk('¿Cerrar Sintonía? Se detienen la música y el análisis.', 'Cerrar')) return;
   await post('/api/quit').catch(() => {});
   document.body.innerHTML = '<div id="empty" style="height:100vh">Sintonía se ha cerrado. Puedes cerrar esta ventana.</div>';
 };
@@ -2860,7 +2917,9 @@ async function poll() {
     b.hidden = !s.pending;
     b.textContent = s.paused ? 'Reanudar' : 'Pausar';
     b.onclick = () => post('/api/analysis', { paused: !s.paused }).then(poll);
-    if (s.rev !== rev) await pull();
+    /* mientras se analiza la biblioteca hay cambios en cada sondeo: se recogen cada 12 s para no redibujar la vista sin parar */
+    const busy = (s.pending || s.upgrading) && !s.scanning && all.length;
+    if (s.rev !== rev && (!busy || Date.now() - (poll.last || 0) > 12000 || (cur && cur.status !== 1))) { poll.last = Date.now(); await pull(); }
     if (s.scanning || !lists.length) loadLists();
   } catch (e) { $('#analysis').hidden = false; $('#anText').textContent = 'Sin conexión con Sintonía'; }
 }
@@ -2927,7 +2986,8 @@ const TOURS = {
   basic: [
     { title: 'Bienvenido a Sintonía', html: 'Te enseño el programa en un minuto. Puedes <b>saltarlo</b> ahora y volver a verlo cuando quieras en Ajustes → Atajos y ayuda.' },
     { sel: ['.side-top', '#modeSeg'], title: 'Dos modos', html: '<b>Reproductor</b> es para escuchar. <b>Cabina</b> abre dos platos y una mesa para mezclar tú.<br><br>Las flechas de arriba vuelven a la vista anterior.' },
-    { sel: ['#nav'], title: 'Tu música', html: '<b>Biblioteca</b> reúne canciones, álbumes, artistas, estilos y listas.<br><b>Para ti</b> propone qué poner: lo que casa con lo que suena, tus Me gusta, lo más reciente…<br><b>Escucha</b> lleva a la letra, al visualizador y al ecualizador.<br><br>Con clic derecho eliges qué entradas se ven; arrastrándolas cambias su orden.' },
+    { sel: ['#nav'], title: 'Tu música', html: '<b>Biblioteca</b> reúne canciones, álbumes, artistas, estilos y listas.<br><b>Para ti</b> propone qué poner: lo que casa con lo que suena, tus Me gusta, lo más reciente…<br><b>Escucha</b> lleva a la letra, al visualizador y al ecualizador.<br><br>Con clic derecho eliges qué entradas se ven; arrastrándolas cambias su orden.',
+      htmlNew: '<b>Biblioteca</b> reúne álbumes, canciones, estilos y años.<br><b>Para ti</b> propone qué poner: lo que casa con lo que suena, lo más escuchado, lo olvidado…<br><b>Listas</b> y <b>Artistas</b> tienen su propia entrada, y debajo están tus listas fijadas.<br><br>Con clic derecho puedes volver a la barra clásica.' },
     { sel: ['#top'], title: 'Buscar', html: 'Escribe un título, un artista, un álbum o un género y la lista se filtra al momento.' },
     { sel: ['#content'], title: 'Las canciones', html: '<b>Doble clic</b> en una canción la pone.<br><b>Clic derecho</b> abre todo lo demás: añadirla a la cola o a una lista, valorarla, ver su álbum…<br><br>Pulsa una cabecera para ordenar por esa columna, y clic derecho en ella para elegir qué columnas ves.' },
     { sel: ['#player'], title: 'Lo que suena', html: 'Los botones de siempre: aleatorio, anterior, play, siguiente y repetir.<br><br>Debajo está la <b>onda</b> de la canción: pulsa en cualquier punto para saltar ahí.' },
@@ -2966,7 +3026,7 @@ function tourShow() {
   if (st.pre) st.pre();
   $('.tour-n', card).textContent = `${tour.i + 1} de ${tour.steps.length}`;
   $('h3', card).textContent = st.title;
-  $('.tour-t', card).innerHTML = st.html;
+  $('.tour-t', card).innerHTML = st.htmlNew && S.ui.navStyle === 'new' ? st.htmlNew : st.html;   // la barra lateral nueva se explica con su propio texto
   $('[data-t=prev]', card).hidden = !tour.i;
   $('[data-t=next]', card).textContent = tour.i === tour.steps.length - 1 ? 'Terminar' : 'Siguiente';
   $('[data-t=skip]', card).hidden = tour.i === tour.steps.length - 1;
@@ -3125,7 +3185,7 @@ $('#midiList').addEventListener('click', async e => {
   else return;
   save(); midiRender();
 });
-$('#midiClear').onclick = () => { if (confirm('¿Borrar todas las asignaciones MIDI?')) { S.midi = {}; midiLearn = null; save(); midiRender(); } };
+$('#midiClear').onclick = async () => { if (await askOk('¿Borrar todas las asignaciones MIDI?', 'Borrar', true)) { S.midi = {}; midiLearn = null; save(); midiRender(); } };
 midiRender();
 if (S.midiOn) midiConnect(true);
 
@@ -3178,3 +3238,5 @@ if (S.midiOn) midiConnect(true);
     place(e.clientX, r.top, true);
   });
 }
+
+addEventListener('resize', () => { $('#viewHead')._aw = null; });   // al cambiar el ancho se vuelve a medir si los botones caben junto al título

@@ -328,6 +328,13 @@
   </div>
 </div>
 
+<dialog id="askDlg">
+  <form method="dialog">
+    <p id="askMsg"></p>
+    <input id="askIn" type="text" autocomplete="off" spellcheck="false" maxlength="120" hidden>
+    <div class="ask-btns"><button type="button" class="btn" data-a="cancel">Cancelar</button><button type="button" class="btn" data-a="extra" hidden></button><button type="submit" class="btn primary" data-a="ok">Aceptar</button></div>
+  </form>
+</dialog>
 <dialog id="recDone">
   <form method="dialog">
     <h2>Sesión grabada <button class="ghost" value="close" aria-label="Cerrar"><i data-i="x"></i></button></h2>

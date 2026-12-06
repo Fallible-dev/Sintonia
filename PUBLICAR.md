@@ -31,7 +31,7 @@ Genera `dist\Sintonia-Setup-<versión>.exe`. Instala por usuario, sin permisos d
    git remote add origin https://github.com/<usuario>/sintonia.git
    git push -u origin main
    ```
-3. En GitHub: Releases → «Draft a new release» → etiqueta `v0.11.0` → adjunta `Sintonia-Setup-0.11.0.exe` y el `.zip` → publicar.
+3. En GitHub: Releases → «Draft a new release» → etiqueta `v0.11.1` → adjunta `Sintonia-Setup-0.11.1.exe` y el `.zip` → publicar.
 
 Los binarios no van dentro del repositorio (`dist/` está en `.gitignore`); se adjuntan a la *release*.
 
@@ -39,5 +39,5 @@ Los binarios no van dentro del repositorio (`dist/` está en `.gitignore`); se a
 
 - **Identidad en los commits.** Tu git no tiene nombre ni correo configurados, así que los commits iniciales van firmados con un autor neutro («Cabina», el nombre anterior de la app). Para que figure a tu nombre antes de subir: `git config user.name "Tu nombre"`, `git config user.email "tu@correo"` y `git commit --amend --reset-author --no-edit`. Lo que pongas ahí será público.
 - **Aviso de Windows.** El instalador no va firmado, así que SmartScreen mostrará «editor desconocido» la primera vez. Quitarlo requiere un certificado de firma de código, de pago.
-- **Versión.** Está en tres sitios: `server.py` (`VERSION`), `tools\build.bat` (`set VERSION`) y `tools\installer.iss` (`AppVersion`). Súbela en los tres en cada entrega.
+- **Versión.** Está en cuatro sitios: `server.py` (`VERSION`), `tools\build.bat` (`set VERSION`), `tools\installer.iss` (`AppVersion`) y `tools\version_info.txt` (lo que Windows muestra del .exe). Súbela en los cuatro en cada entrega.
 - **Datos personales.** El repositorio no contiene música, base de datos ni rutas de tu equipo: la biblioteca y los ajustes viven en `%USERPROFILE%\.cabina` (la carpeta conserva el nombre anterior para no perder los datos al actualizar).

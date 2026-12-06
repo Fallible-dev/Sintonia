@@ -262,7 +262,7 @@ function drawViz(now) {
   const age = now - VZ.t0;
   if (age < 5000) {
     g.fillStyle = `rgba(255,255,255,${0.55 * Math.min(1, (5000 - age) / 1000)})`; g.font = `${12 * dpr}px Segoe UI`;
-    g.fillText(`${VZ_NAMES[style]} · doble clic: pantalla completa · Esc: salir · el estilo se cambia en Ajustes → Visualizador`, w / 2, 26 * dpr, w * 0.9);
+    g.fillText(I18N.tr(`${VZ_NAMES[style]} · doble clic: pantalla completa · Esc: salir · el estilo se cambia en Ajustes → Visualizador`), w / 2, 26 * dpr, w * 0.9);
   }
 }
 

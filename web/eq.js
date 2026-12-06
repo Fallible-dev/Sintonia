@@ -207,11 +207,13 @@ function initEq() {
       b.type = el.dataset.v; b.on = true; if (!EQ_HASQ[b.type]) b.q = 0.7; else if (b.q === 0.7) b.q = 1; eqChanged(true); eqBandFill(); }
     else if (k === 'flat') eqLoad({ mode: e.mode, pre: 0, bass: 0, treble: 0, g: EQ_PRESETS.Plano, p: eqParamDef() }, e.mode === 'graphic' ? 'Plano' : '');
     else if (k === 'save') {
-      const n = (prompt('Nombre para este ajuste', e.user[e.preset] ? e.preset : '') || '').trim().slice(0, 40);
-      if (!n) return;
-      if (EQ_PRESETS[n]) return toast('Ese nombre es de un ajuste de fábrica');
-      e.user[n] = eqSnapshot(); e.preset = n; save(); renderEq(); toast('Ajuste guardado');
-    } else if (k === 'del') { if (confirm(`¿Borrar el ajuste «${e.preset}»?`)) { delete e.user[e.preset]; e.preset = ''; save(); renderEq(); } }
+      askText('Nombre para este ajuste', e.user[e.preset] ? e.preset : '', 'Guardar').then(v => {
+        const n = (v || '').trim().slice(0, 40);
+        if (!n) return;
+        if (EQ_PRESETS[n]) return toast('Ese nombre es de un ajuste de fábrica');
+        e.user[n] = eqSnapshot(); e.preset = n; save(); renderEq(); toast('Ajuste guardado');
+      });
+    } else if (k === 'del') { askOk(`¿Borrar el ajuste «${e.preset}»?`, 'Borrar', true).then(y => { if (y) { delete e.user[e.preset]; e.preset = ''; save(); renderEq(); } }); }
     else if (k === 'export') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify({ cabinaEq: 1, name: e.preset || 'Personalizado', ...eqSnapshot() }, null, 2)], { type: 'application/json' }));
@@ -319,7 +321,8 @@ function drawEq(now) {
   let zf = EQ_LO;
   for (const z of EQ_ZONES) {
     const xa = eqX(zf), xb = eqX(Math.min(EQ_HI, z[0]));
-    if (xb - xa > g.measureText(z[1]).width + 8) g.fillText(z[1], (xa + xb) / 2, EQ_PAD.t + 11);
+    const zn = I18N.tr(z[1]);                             // lo dibujado en el lienzo no pasa por la capa de idiomas: se traduce aquí
+    if (xb - xa > g.measureText(zn).width + 8) g.fillText(zn, (xa + xb) / 2, EQ_PAD.t + 11);
     zf = z[0];
   }
   /* espectro en vivo, de fondo */
@@ -371,7 +374,7 @@ function drawEq(now) {
     g.strokeStyle = n.on ? (seld ? '#fff' : col) : '#646d7c'; g.lineWidth = seld ? 2.5 : 2; g.stroke();
     if (par) { g.fillStyle = n.on && e.on ? '#111317' : '#a0a8b6'; g.font = '700 9.5px Segoe UI'; g.textAlign = 'center'; g.fillText(n.i + 1, x, y + 3.5); }
     if (hot) {
-      const txt = `${eqHz(n.f)}Hz${n.gain ? ' · ' + eqDb(n.g) + ' dB' : ''}${par && EQ_HASQ[e.p[n.i].type] ? ' · ' + eqQWord(e.p[n.i].q).toLowerCase() : ''}`;
+      const txt = `${eqHz(n.f)}Hz${n.gain ? ' · ' + eqDb(n.g) + ' dB' : ''}${par && EQ_HASQ[e.p[n.i].type] ? ' · ' + I18N.tr(eqQWord(e.p[n.i].q)).toLowerCase() : ''}`;
       g.font = '600 11.5px Segoe UI'; g.textAlign = 'center'; g.fillStyle = EQG[2];
       g.fillText(txt, clamp(x, x0 + 60, x1 - 60), y < 40 ? y + 26 : y - 15);
     }

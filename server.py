@@ -25,7 +25,7 @@ import analysis
 
 # Empaquetada con PyInstaller, los archivos de la app están en la carpeta temporal _MEIPASS.
 FROZEN = getattr(sys, "frozen", False)
-VERSION = "0.11.0"
+VERSION = "0.11.1"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB = ROOT / "web"
 DATA = Path(os.environ.get("CABINA_DATA", Path.home() / ".cabina"))
@@ -118,6 +118,17 @@ for _col in ("trackno INTEGER DEFAULT 0", "last_played REAL DEFAULT 0", "albumar
         DB.execute(f"ALTER TABLE tracks ADD COLUMN {_col}")
     except sqlite3.OperationalError:
         pass
+for _t in ("lists", "smart_lists"):                       # cuándo se creó cada lista, para ordenarlas
+    try:
+        DB.execute(f"ALTER TABLE {_t} ADD COLUMN created REAL DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
+for _ix in ("tracks_status ON tracks(status, aver)", "tracks_rev ON tracks(rev)", "list_items_list ON list_items(list, pos)"):
+    try:                                                  # consultas que se repiten cada pocos segundos: que no recorran toda la tabla
+        DB.execute("CREATE INDEX IF NOT EXISTS " + _ix)
+    except sqlite3.OperationalError:
+        pass
+DB.execute("CREATE TABLE IF NOT EXISTS hidden_lists(name TEXT PRIMARY KEY)")   # listas .m3u quitadas de la vista (el archivo no se toca)
 DB.commit()
 REV = [DB.execute("SELECT COALESCE(MAX(rev),0) FROM tracks").fetchone()[0]]
 STYLE_REV = [0]             # cambia cuando cambia algo que afecta a las mezclas
@@ -643,7 +654,18 @@ LIST_GEN = [0]
 _LISTS = {"gen": -1, "data": []}
 
 
+_PMAPS = {"gen": -1, "n": -1, "maps": None}
+
+
 def _path_maps():
+    """Ruta → pista de toda la biblioteca, para leer listas .m3u. Se guarda mientras la biblioteca no cambie."""
+    n = q("SELECT COUNT(*), COALESCE(MAX(id),0) FROM tracks")[0]
+    if _PMAPS["gen"] != LIST_GEN[0] or _PMAPS["n"] != n:
+        _PMAPS.update(gen=LIST_GEN[0], n=n, maps=_path_maps_build())
+    return _PMAPS["maps"]
+
+
+def _path_maps_build():
     by_path = {os.path.normcase(os.path.normpath(p)): i for i, p in q("SELECT id,path FROM tracks")}
     by_name = {}
     for p, i in by_path.items():
@@ -703,7 +725,7 @@ def library_health():
 def _four(ids):
     """Hasta cuatro pistas de álbumes distintos, para el mosaico de la tarjeta."""
     seen, out = set(), []
-    albums = dict(q("SELECT id,album FROM tracks WHERE id IN (%s)" % ",".join(map(str, ids[:60])))) if ids else {}
+    albums = dict(q("SELECT id,album FROM tracks WHERE id IN (%s)" % ",".join("?" * len(ids[:60])), tuple(ids[:60]))) if ids else {}
     tried = 0
     for i in ids[:60]:
         a = albums.get(i) or i
@@ -843,6 +865,8 @@ def list_meta_set(lid, descr=None, cover=None):
             raw = base64.b64decode(data)
             if len(raw) > 4_000_000:
                 raise ValueError("imagen demasiado grande")
+            if not (raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n" or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP") or raw[:4] == b"GIF8"):
+                raise ValueError("no es una imagen")              # se mira el contenido, no solo lo que dice la cabecera
             LISTCOVERS.mkdir(exist_ok=True)
             f.write_bytes(raw)
             run("UPDATE list_meta SET cover=? WHERE key=?", (int(time.time()), key))
@@ -867,20 +891,25 @@ def _lists_index():
     """Listas propias y listas .m3u encontradas. La misma lista suele estar copiada en varias
     carpetas (MusicBee, DJUCED, móvil…): se muestra una sola por nombre, la más completa."""
     out = []
-    for i, n in q("SELECT id,name FROM lists ORDER BY name"):
+    for i, n, c in q("SELECT id,name,created FROM lists ORDER BY name"):
         ids = playlist_ids(f"u{i}")
-        out.append({"id": f"u{i}", "name": n, "kind": "user", "count": len(ids), "covers": _four(ids)})
-    for i, n, rules in q("SELECT id,name,rules FROM smart_lists ORDER BY name"):   # automáticas: las canciones las calcula la interfaz
-        out.append({"id": f"s{i}", "name": n, "kind": "smart", "count": 0, "covers": [], "rules": rules})
+        out.append({"id": f"u{i}", "name": n, "kind": "user", "count": len(ids), "covers": _four(ids), "created": c or i})
+    for i, n, rules, c in q("SELECT id,name,rules,created FROM smart_lists ORDER BY name"):   # automáticas: las canciones las calcula la interfaz
+        out.append({"id": f"s{i}", "name": n, "kind": "smart", "count": 0, "covers": [], "rules": rules, "created": c or i})
     if _LISTS["gen"] != LIST_GEN[0]:
         gen, maps, best = LIST_GEN[0], _path_maps(), {}
         for i, p in q("SELECT id,path FROM file_lists"):
             ids = _read_m3u(Path(p), *maps)
             key = Path(p).stem.strip().lower()
             if ids and (key not in best or len(ids) > best[key]["count"]):
-                best[key] = {"id": f"f{i}", "name": Path(p).stem.strip(), "kind": "file", "count": len(ids), "covers": _four(ids)}
+                try:
+                    made = os.path.getmtime(p)
+                except OSError:
+                    made = 0
+                best[key] = {"id": f"f{i}", "name": Path(p).stem.strip(), "kind": "file", "count": len(ids), "covers": _four(ids), "created": made}
         _LISTS.update(gen=gen, data=sorted(best.values(), key=lambda x: x["name"].lower()))
-    return out + _LISTS["data"]
+    hid = {r[0] for r in q("SELECT name FROM hidden_lists")}
+    return out + [l for l in _LISTS["data"] if l["name"].strip().lower() not in hid]
 
 
 def _cover_bytes(path):
@@ -1103,11 +1132,36 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             pass
 
-    def body(self):
+    def size(self, top):
         n = int(self.headers.get("Content-Length") or 0)
-        return json.loads(self.rfile.read(n) or b"{}")
+        if n < 0 or n > top:
+            raise ValueError("petición demasiado grande")
+        return n
+
+    def body(self):
+        b = json.loads(self.rfile.read(self.size(12 << 20)) or b"{}")
+        if isinstance(b, dict) and isinstance(b.get("ids"), list):
+            b["ids"] = [int(x) for x in b["ids"]]         # los identificadores de pista son siempre números
+        return b
+
+    def local(self, post=False):
+        """Solo se atiende a la propia aplicación: ni a otra web abierta en el navegador ni a un nombre de dominio
+        que apunte a este equipo. Así ninguna página puede borrar listas, relanzar el análisis o leer la biblioteca."""
+        def name(v):
+            return (urlparse(v if "//" in v else "//" + v).hostname or "").lower()
+        ok = ("127.0.0.1", "localhost", "::1")
+        if name(self.headers.get("Host") or "") not in ok:
+            return False
+        if (self.headers.get("Sec-Fetch-Site") or "").lower() == "cross-site":
+            return False
+        o = self.headers.get("Origin")
+        if o and name(o) not in ok:
+            return False
+        return True
 
     def do_GET(self):
+        if not self.local():
+            return self.send({"error": "no permitido"}, status=403)
         u = urlparse(self.path)
         p, qs = u.path, parse_qs(u.query)
         arg = lambda k, d="0": qs.get(k, [d])[0]  # noqa: E731
@@ -1138,6 +1192,8 @@ class Handler(BaseHTTPRequestHandler):
                                   "scores": np.clip(np.round(score * 100), 0, 100).astype(int).tolist()})
             if p == "/api/playlists":
                 return self.send(lists_index())
+            if p == "/api/filelists/hidden":
+                return self.send({"n": q("SELECT COUNT(*) FROM hidden_lists")[0][0]})
             if p.startswith("/api/lyrics/"):
                 return self.send(lyrics(int(p[12:]), arg("online") == "1"))
             if p == "/api/app":                           # cómo está abierta: ventana propia o navegador
@@ -1155,13 +1211,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.rec_file(p[14:])
             return self.static(p)
         except Exception as e:  # noqa: BLE001
-            self.send({"error": str(e)}, status=500)
+            self.send({"error": str(e) if isinstance(e, ValueError) else "error interno"}, status=500)   # los detalles (rutas, SQL) no salen del servidor
 
     def do_POST(self):
+        if not self.local(True):
+            return self.send({"error": "no permitido"}, status=403)
         p = urlparse(self.path).path
         try:
             if p == "/api/rec/chunk":                     # audio en bruto de la grabación: no es JSON
-                n = int(self.headers.get("Content-Length") or 0)
+                n = self.size(96 << 20)
                 rec_chunk(parse_qs(urlparse(self.path).query)["id"][0], self.rfile.read(n))
                 return self.send({"ok": True})
             b = self.body()
@@ -1240,12 +1298,18 @@ class Handler(BaseHTTPRequestHandler):
                 if b.get("id"):
                     run("UPDATE smart_lists SET name=?,rules=? WHERE id=?", (name, rules, int(str(b["id"])[1:])))
                     return self.send({"id": b["id"]})
-                cur = run("INSERT INTO smart_lists(name,rules) VALUES(?,?)", (name, rules))
+                cur = run("INSERT INTO smart_lists(name,rules,created) VALUES(?,?,?)", (name, rules, time.time()))
                 return self.send({"id": f"s{cur.lastrowid}"})
             elif p == "/api/smart/delete":
                 run("DELETE FROM smart_lists WHERE id=?", (int(str(b["id"])[1:]),))
+            elif p == "/api/filelist/hide":               # quitar de la vista una lista .m3u: el archivo se queda donde está
+                run("INSERT OR IGNORE INTO hidden_lists(name) VALUES(?)", (_list_key(str(b["id"]))[2:],))
+            elif p == "/api/filelist/restore":
+                n = q("SELECT COUNT(*) FROM hidden_lists")[0][0]
+                run("DELETE FROM hidden_lists")
+                return self.send({"n": n})
             elif p == "/api/playlists":
-                cur = run("INSERT INTO lists(name) VALUES(?)", (b["name"].strip()[:80],))
+                cur = run("INSERT INTO lists(name,created) VALUES(?,?)", (b["name"].strip()[:80], time.time()))
                 return self.send({"id": f"u{cur.lastrowid}"})
             elif m := re.match(r"/api/playlist/u(\d+)/(add|remove|delete|rename|order)$", p):
                 lid, action = int(m.group(1)), m.group(2)
@@ -1278,7 +1342,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({"error": "no existe"}, status=404)
             self.send({"ok": True})
         except Exception as e:  # noqa: BLE001
-            self.send({"error": str(e)}, status=500)
+            self.send({"error": str(e) if isinstance(e, ValueError) else "error interno"}, status=500)   # los detalles (rutas, SQL) no salen del servidor
 
     def rec_file(self, name):
         m = re.fullmatch(r"[0-9a-f]{12}[.](flac|wav|mp3)", name)
