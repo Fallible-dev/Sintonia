@@ -1,4 +1,4 @@
-# Cabina
+# Sintonía
 
 Reproductor de música local con DJ automático y cabina de dos platos. Todo funciona en tu ordenador: no usa cuentas ni servicios externos y nunca modifica tus archivos de audio.
 
@@ -31,7 +31,7 @@ El **Auto DJ** funciona en los dos modos: elige la siguiente canción y hace la 
 4. **Mezcla sincronizada** cuando las dos pistas tienen tempo estable y están a menos de un 8 %. Dura lo que elijas en Ajustes (por defecto 64 beats, unos 30 s) y va en tres tramos: la entrante entra en fase y sin graves; las dos suenan a pleno volumen, y la que ya sonaba conserva sus graves hasta el final (las intros no suelen traer bombo ni bajo); en el último tramo la saliente pierde brillo, se apaga y entran los graves de la nueva. En Ajustes se puede volver al intercambio a mitad de mezcla. Empieza antes de la outro si hace falta, se acorta a la mitad si las tonalidades chocan y nunca ocupa más del 40 % de una pista. Si no se puede sincronizar, **fundido** sobre la outro.
 5. Con el Auto DJ apagado no se mezcla: cada canción suena entera (fundido opcional en Ajustes).
 
-La columna **Mezcla** muestra esa misma puntuación respecto a lo que suena. Si un género está mal, clic derecho → «Cambiar género…» lo corrige solo dentro de Cabina.
+La columna **Mezcla** muestra esa misma puntuación respecto a lo que suena. Si un género está mal, clic derecho → «Cambiar género…» lo corrige solo dentro de Sintonía.
 
 ## Uso
 
@@ -41,7 +41,7 @@ Requisitos: Python 3.10+, `ffmpeg` en el PATH y `pip install -r requirements.txt
 python cabina.py
 ```
 
-En Windows: `Crear acceso directo.bat` pone un icono «Cabina» en el Escritorio que la abre como una aplicación, sin consola y en su propia ventana (ejecuta `pythonw cabina.py --app`). Para cerrarla del todo, Ajustes → Cerrar Cabina. `Cabina.bat` hace lo mismo con consola visible, útil si algo falla. También se puede abrir a mano `http://localhost:8770` en Chrome o Edge. El primer análisis va en segundo plano y se puede pausar; lo que suena se analiza con prioridad.
+En Windows: `Crear acceso directo.bat` pone un icono «Sintonía» en el Escritorio que la abre como una aplicación, sin consola y en su propia ventana (ejecuta `pythonw cabina.py --app`). Para cerrarla del todo, Ajustes → Cerrar Sintonía. `Cabina.bat` hace lo mismo con consola visible, útil si algo falla. También se puede abrir a mano `http://localhost:8770` en Chrome o Edge. El primer análisis va en segundo plano y se puede pausar; lo que suena se analiza con prioridad.
 
 Atajos: espacio, ←/→ (5 s), Ctrl+←/→ (anterior/siguiente), ↑/↓/Enter, L (me gusta), D (Auto DJ), V (visualizador), S (aleatorio), R (repetir), M (silenciar), Q (cola), C (Reproductor/Cabina), / (buscar).
 

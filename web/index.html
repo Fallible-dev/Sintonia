@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cabina</title>
+<title>Sintonía</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b0c0f">
@@ -13,26 +13,18 @@
 <div id="app" data-mode="player">
 
   <aside id="side">
-    <div class="rs" data-rs="side" title="Arrastra para cambiar el ancho · doble clic para restablecer"></div>
-    <div class="logo"><img src="icon.svg" alt="">Cabina</div>
-    <div class="seg" id="modeSeg" role="tablist" aria-label="Modo">
-      <button data-mode="player" class="on"><i data-i="headphones"></i>Reproductor</button>
-      <button data-mode="dj"><i data-i="decks"></i>Cabina</button>
+    <div class="rs" data-rs="side"></div>
+    <div class="side-top">
+      <button class="ic" data-cmd="back" aria-label="Atrás (Alt+←)"><i data-i="back"></i></button>
+      <button class="ic" data-cmd="fwd" aria-label="Adelante (Alt+→)"><i data-i="fwd"></i></button>
+      <span class="gap"></span>
+      <button class="ic" data-cmd="fold" aria-label="Plegar la barra lateral (B)"><i data-i="panel"></i></button>
     </div>
-    <nav id="nav">
-      <div class="nav-h">Biblioteca</div>
-      <button data-view="songs"><i data-i="music"></i>Canciones</button>
-      <button data-view="albums"><i data-i="disc"></i>Álbumes</button>
-      <button data-view="artists"><i data-i="user"></i>Artistas</button>
-      <button data-view="styles"><i data-i="hash"></i>Estilos</button>
-      <button data-view="lists"><i data-i="list"></i>Listas</button>
-      <div class="nav-h">Para ti</div>
-      <button data-view="mix"><i data-i="wave"></i>Afines a lo que suena</button>
-      <button data-view="liked"><i data-i="heart"></i>Me gusta</button>
-      <button data-view="recent"><i data-i="spark"></i>Añadidas hace poco</button>
-      <button data-view="history"><i data-i="clock"></i>Historial</button>
-      <button data-view="top"><i data-i="star"></i>Más escuchadas</button>
-    </nav>
+    <div class="seg" id="modeSeg" role="tablist" aria-label="Modo">
+      <button data-mode="player" class="on" aria-label="Reproductor"><i data-i="headphones"></i><span>Reproductor</span></button>
+      <button data-mode="dj" aria-label="Cabina: dos platos"><i data-i="decks"></i><span>Cabina</span></button>
+    </div>
+    <nav id="nav"></nav>
     <div id="analysis">
       <div class="bar"><i id="anBar"></i></div>
       <div class="an-row"><span id="anText">…</span><button id="anPause" hidden></button></div>
@@ -45,15 +37,16 @@
       <div class="deck" data-d="0"></div>
       <div id="mixer"></div>
       <div class="deck" data-d="1"></div>
+      <button id="boothMore" data-mx="grid" aria-label="Mostrar u ocultar los ajustes de rejilla de los dos platos"><i data-i="chev"></i></button>
     </div>
 
     <header id="top">
       <label class="search"><i data-i="search"></i><input id="search" type="search" placeholder="Buscar canciones, artistas, álbumes, géneros…" autocomplete="off"></label>
-      <select id="fStyle" title="Estilo"><option value="">Todos los estilos</option></select>
-      <span class="range" title="Rango de BPM"><input id="fBpmMin" type="number" placeholder="BPM"><span>–</span><input id="fBpmMax" type="number" placeholder="máx"></span>
-      <select id="fKey" title="Tonalidad (Camelot)"><option value="">Tono</option></select>
-      <label class="pill-check" id="fCompatWrap" title="Solo lo que mezcla bien con lo que suena"><input id="fCompat" type="checkbox"><span id="fCompatText">Compatibles</span></label>
-      <button class="ghost" id="clearFilters" title="Quitar filtros" hidden><i data-i="x"></i></button>
+      <select id="fStyle" aria-label="Estilo"><option value="">Todos los estilos</option></select>
+      <span class="range"><input id="fBpmMin" type="number" placeholder="BPM"><span>–</span><input id="fBpmMax" type="number" placeholder="máx"></span>
+      <select id="fKey" aria-label="Tonalidad (Camelot)"><option value="">Tono</option></select>
+      <label class="pill-check" id="fCompatWrap"><input id="fCompat" type="checkbox"><span id="fCompatText">Compatibles</span></label>
+      <button class="ghost" id="clearFilters" aria-label="Quitar filtros" hidden><i data-i="x"></i></button>
     </header>
 
     <div id="viewHead"></div>
@@ -62,13 +55,18 @@
       <div id="tbody"><div id="spacer"><div id="rows"></div></div></div>
       <div id="grid" hidden></div>
       <div id="empty" hidden></div>
+      <div id="eqPage" hidden></div>
+      <div id="nowPage" hidden></div>
+      <div id="statsPage" hidden></div>
+      <div id="homePage" hidden></div>
     </div>
   </section>
 
   <aside id="queue">
-    <div class="rs" data-rs="queue" title="Arrastra para cambiar el ancho · doble clic para restablecer"></div>
-    <div class="q-head"><b>Cola</b><button class="ghost" data-cmd="queue" title="Cerrar (Q)"><i data-i="x"></i></button></div>
+    <div class="rs" data-rs="queue"></div>
+    <div class="q-head"><div class="q-tabs"><button data-qtab="queue">Cola</button><button data-qtab="now">Sonando</button></div><button class="ghost" data-cmd="closeside" aria-label="Cerrar"><i data-i="x"></i></button></div>
     <div id="queueBody"></div>
+    <div id="sideNow" class="np-left" hidden></div>
   </aside>
 
   <footer id="player">
@@ -79,15 +77,15 @@
         <div id="npArtist">Doble clic para reproducir</div>
         <div id="npChips"></div>
       </div>
-      <button class="ic" id="bLike" data-cmd="like" title="Me gusta (L)"><i data-i="heart"></i></button>
+      <button class="ic" id="bLike" data-cmd="like" aria-label="Me gusta (L)"><i data-i="heart"></i></button>
     </div>
     <div id="center">
       <div class="transport">
-        <button class="ic" data-cmd="shuffle" title="Aleatorio (S)"><i data-i="shuffle"></i></button>
-        <button class="ic" data-cmd="prev" title="Anterior (Ctrl+←)"><i data-i="prev"></i></button>
-        <button class="ic play" data-cmd="play" title="Reproducir / pausa (espacio)"><i data-i="play"></i></button>
-        <button class="ic" data-cmd="next" title="Siguiente (Ctrl+→)"><i data-i="next"></i></button>
-        <button class="ic" data-cmd="repeat" title="Repetir (R)"><i data-i="repeat"></i></button>
+        <button class="ic" data-cmd="shuffle" aria-label="Aleatorio (S)"><i data-i="shuffle"></i></button>
+        <button class="ic" data-cmd="prev" aria-label="Anterior (Ctrl+←)"><i data-i="prev"></i></button>
+        <button class="ic play" data-cmd="play" aria-label="Reproducir / pausa (espacio)"><i data-i="play"></i></button>
+        <button class="ic" data-cmd="next" aria-label="Siguiente (Ctrl+→)"><i data-i="next"></i></button>
+        <button class="ic" data-cmd="repeat" aria-label="Repetir (R)"><i data-i="repeat"></i></button>
       </div>
       <div class="seekrow">
         <span id="time">0:00</span>
@@ -97,59 +95,248 @@
       <div id="mixText"></div>
     </div>
     <div id="right">
-      <button class="autodj" data-cmd="auto" title="El Auto DJ elige la siguiente y hace la mezcla (D)"><i data-i="wave"></i>Auto DJ</button>
-      <div class="vibe seg small" title="Hacia dónde llevar la sesión">
+      <button class="autodj" data-cmd="auto" aria-label="El Auto DJ elige la siguiente y hace la mezcla (D)"><i data-i="wave"></i>Auto DJ</button>
+      <div class="vibe seg small">
         <button data-vibe="-1">Bajar</button><button data-vibe="0">Mantener</button><button data-vibe="1">Subir</button>
       </div>
-      <button class="ic" data-cmd="viz" title="Visualizador de espectro (V)"><i data-i="bars"></i></button>
-      <button class="ic" data-cmd="queue" title="Cola (Q)"><i data-i="list"></i></button>
-      <button class="ic" data-cmd="mute" title="Silenciar (M)"><i data-i="volume"></i></button>
-      <input class="vol" data-range="vol" type="range" min="0" max="1" step="0.01" title="Volumen">
-      <button class="ic" data-cmd="settings" title="Ajustes"><i data-i="sliders"></i></button>
+      <button class="rec" data-cmd="rec" aria-label="Grabar la sesión: lo que suena, ya ecualizado"><i></i><span id="recTime">REC</span></button>
+      <button class="lbl" data-cmd="device" aria-label="Salida de audio: elegir por dónde suena"><i data-i="speaker"></i><span>Dispositivo</span></button>
+      <button class="lbl" data-cmd="queue" aria-label="Cola y Sonando (Q)"><i data-i="queue"></i><span>Cola</span></button>
+      <button class="ic" data-cmd="mute" aria-label="Silenciar (M)"><i data-i="volume"></i></button>
+      <input class="vol" data-range="vol" type="range" min="0" max="1" step="0.01" aria-label="Volumen">
+      <button class="lbl" data-cmd="settings" aria-label="Ajustes"><i data-i="gear"></i><span>Ajustes</span></button>
     </div>
   </footer>
 </div>
 
+<div id="winDrag"></div>
+<div id="winBtns" hidden>
+  <button data-win="minimize" aria-label="Minimizar"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+  <button data-win="toggle_max" aria-label="Maximizar o restaurar"><svg viewBox="0 0 10 10"><path class="w-max" d="M.5 .5h9v9h-9z"/><path class="w-res" d="M2.5 2.5v-2h7v7h-2M.5 2.5h7v7h-7z"/></svg></button>
+  <button data-win="close" aria-label="Cerrar"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+</div>
+
 <dialog id="settings">
   <form method="dialog">
-    <h2>Ajustes <button class="ghost" value="close" title="Cerrar"><i data-i="x"></i></button></h2>
-    <div class="set-sec">
-      <h3>Reproducción</h3>
-      <label class="row">Fundido entre canciones (Auto DJ apagado)<span><input id="sFade" type="range" min="0" max="12" step="1"><output id="sFadeOut"></output></span></label>
-      <label class="row">Igualar el volumen entre canciones<input id="sNorm" type="checkbox" class="sw"></label>
+    <div class="set-side">
+      <h2>Ajustes</h2>
+      <label class="set-search"><i data-i="search"></i><input id="setSearch" type="search" placeholder="Buscar un ajuste…" autocomplete="off"></label>
+      <div id="setTabs">
+        <button type="button" data-tab="lib"><i data-i="music"></i>Biblioteca</button>
+        <button type="button" data-tab="play"><i data-i="headphones"></i>Reproducción</button>
+        <button type="button" data-tab="sound"><i data-i="speaker"></i>Sonido</button>
+        <button type="button" data-tab="auto"><i data-i="wave"></i>Auto DJ</button>
+        <button type="button" data-tab="booth"><i data-i="decks"></i>Cabina</button>
+        <button type="button" data-tab="look"><i data-i="panel"></i>Apariencia</button>
+        <button type="button" data-tab="viz"><i data-i="bars"></i>Visualizador</button>
+        <button type="button" data-tab="help"><i data-i="spark"></i>Atajos y ayuda</button>
+      </div>
     </div>
-    <div class="set-sec">
-      <h3>Auto DJ</h3>
-      <label class="row">Duración de la mezcla (las dos sonando a la vez)
-        <select id="sMixLen"><option value="16">Corta · 16 beats (~8 s)</option><option value="32">Media · 32 beats (~15 s)</option><option value="64">Larga · 64 beats (~30 s)</option><option value="128">Muy larga · 128 beats (~1 min)</option></select></label>
-      <label class="row">Graves durante la mezcla
-        <select id="sBass"><option value="end">Los conserva la que suena hasta el final</option><option value="mid">Se intercambian a mitad de mezcla</option></select></label>
-      <label class="row">Coherencia de estilo
-        <select id="sStrict"><option value="0">Libre: cualquier estilo</option><option value="1">Normal: estilos afines</option><option value="2">Estricta: mismo estilo</option></select></label>
-      <label class="row">Elegir la siguiente de
-        <select id="sScope"><option value="context">Lo que estoy escuchando (lista, álbum, estilo…)</option><option value="library">Toda la biblioteca</option></select></label>
-    </div>
-    <div class="set-sec">
+    <div class="set-main">
+      <div class="set-head"><b id="setTitle"></b><button class="ghost" value="close" aria-label="Cerrar"><i data-i="x"></i></button></div>
+      <div class="set-body">
+
+    <div class="pane" data-pane="lib" data-title="Biblioteca">
       <h3>Carpetas de música</h3>
-      <textarea id="sFolders" rows="3" spellcheck="false" placeholder="Una carpeta por línea"></textarea>
-      <div class="row"><span class="hint">Cabina nunca modifica tus archivos.</span><button type="button" class="btn" id="sRescan">Guardar y volver a leer</button></div>
-      <div class="row"><span class="hint">Cabina sigue en segundo plano aunque cierres la ventana.</span><button type="button" class="btn" id="sQuit">Cerrar Cabina</button></div>
+      <textarea id="sFolders" rows="4" spellcheck="false" placeholder="Una carpeta por línea"></textarea>
+      <div class="row"><span class="hint">Sintonía nunca modifica tus archivos.</span><button type="button" class="btn" id="sRescan">Guardar y volver a leer</button></div>
+      <h3>Revisión</h3>
+      <div class="row">Posibles duplicados (mismo artista y título, duración casi igual)<button type="button" class="btn" data-health="dupes">Buscar</button></div>
+      <div class="row">Canciones cuyo archivo ya no está en su sitio<button type="button" class="btn" data-health="missing">Buscar</button></div>
+      <div class="hint">Solo los muestra en una lista para que los revises; no borra ni cambia nada.</div>
     </div>
-    <div class="set-sec">
-      <h3>Atajos</h3>
+
+    <div class="pane" data-pane="play" data-title="Reproducción">
+      <label class="row">Fundido entre canciones (Auto DJ apagado)<span><input data-s="fade" type="range" min="0" max="12" step="1"><output data-o="fade"></output></span></label>
+      <label class="row">Sin huecos entre pistas seguidas de un mismo álbum<input data-s="gapless" type="checkbox" class="sw"></label>
+      <label class="row">Igualar el volumen entre canciones<input data-s="normalize" type="checkbox" class="sw"></label>
+      <label class="row">Doble clic en una canción
+        <select data-s="dblAct"><option value="play">La reproduce ahora</option><option value="next">La pone a continuación</option><option value="add">La añade al final de la cola</option></select></label>
+      <label class="row">Salto con las flechas ← →
+        <select data-s="seekStep" data-num><option value="2">2 segundos</option><option value="5">5 segundos</option><option value="10">10 segundos</option><option value="30">30 segundos</option></select></label>
+      <label class="row">Pausar la música dentro de<span><output id="sSleepLeft" class="hint"></output>
+        <select id="sSleep"><option value="0">No pausar</option><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option><option value="90">1 hora y media</option><option value="120">2 horas</option></select></span></label>
+      <h3>Letras</h3>
+      <label class="row">Buscar en internet las letras que falten, sin preguntar<input data-s="lyrOnline" type="checkbox" class="sw"></label>
+      <div class="hint">Sintonía busca primero en las etiquetas del archivo y en un .lrc o .txt con su mismo nombre. Si activas esto, cuando no haya letra envía el artista, el título, el álbum y la duración a lrclib.net. Apagado, solo lo hace cuando pulsas «Buscar en internet» en Sonando.</div>
+      <div class="row set-reset"><span></span><button type="button" class="btn" data-reset>Restablecer esta sección</button></div>
+    </div>
+
+    <div class="pane" data-pane="sound" data-title="Sonido">
+      <h3>Salida</h3>
+      <div class="row">Dispositivo de salida<span class="hint" id="sSink"></span></div>
+      <div class="hint">Se cambia con «Dispositivo», en la barra inferior.</div>
+      <h3>Ecualizador</h3>
+      <div class="row"><span class="hint">Afecta a todo lo que suena. Está en Escucha → Ecualizador.</span><button type="button" class="btn" data-go-eq>Abrir ecualizador</button></div>
+      <h3>Grabación (REC)</h3>
+      <label class="row">Formato del archivo
+        <select data-s="recFmt"><option value="flac">FLAC · sin pérdida</option><option value="wav">WAV · sin pérdida, más grande</option><option value="mp3">MP3 · 320 kbps</option></select></label>
+      <div class="hint">Se graba siempre sin pérdida; al terminar puedes cambiar el formato antes de guardar.</div>
+      <div class="row set-reset"><span></span><button type="button" class="btn" data-reset>Restablecer esta sección</button></div>
+    </div>
+
+    <div class="pane" data-pane="auto" data-title="Auto DJ">
+      <label class="row">Duración de la mezcla (las dos sonando a la vez)
+        <select data-s="mixLen" data-num><option value="16">Corta · 16 beats (~8 s)</option><option value="32">Media · 32 beats (~15 s)</option><option value="64">Larga · 64 beats (~30 s)</option><option value="128">Muy larga · 128 beats (~1 min)</option></select></label>
+      <label class="row">Graves durante la mezcla
+        <select data-s="bassSwap"><option value="mid">Se intercambian donde sube la nueva (o a mitad de mezcla)</option><option value="end">Los conserva la que suena hasta el final</option></select></label>
+      <label class="row">Coherencia de estilo
+        <select data-s="strict" data-num><option value="0">Libre: cualquier estilo</option><option value="1">Normal: estilos afines</option><option value="2">Estricta: mismo estilo</option></select></label>
+      <label class="row">Elegir la siguiente de
+        <select data-s="scope"><option value="context">Lo que estoy escuchando (lista, álbum, estilo…)</option><option value="library">Toda la biblioteca</option></select></label>
+      <div class="row set-reset"><span></span><button type="button" class="btn" data-reset>Restablecer esta sección</button></div>
+    </div>
+
+    <div class="pane" data-pane="booth" data-title="Cabina">
+      <h3>Qué se ve</h3>
+      <div class="hint">Apaga lo que no uses: desaparece de los platos o de la mesa, y deja más sitio al resto.</div>
+      <label class="row">Fader de tempo de cada plato<input data-s="booth.tempo" type="checkbox" class="sw"></label>
+      <label class="row">Marcas 1–4<input data-s="booth.cues" type="checkbox" class="sw"></label>
+      <label class="row">Bucle (½ · BUCLE · ×2)<input data-s="booth.loop" type="checkbox" class="sw"></label>
+      <label class="row">Empujones ‹‹ ››<input data-s="booth.nudge" type="checkbox" class="sw"></label>
+      <label class="row">Ecualizador de cada plato (AGU · MED · GRA)<input data-s="booth.eq" type="checkbox" class="sw"></label>
+      <label class="row">Efectos de cada plato (FILTRO · ECO · REVERB)<input data-s="booth.fx" type="checkbox" class="sw"></label>
+      <label class="row">Cambio de tono (♭ ♯)<input data-s="booth.pitch" type="checkbox" class="sw"></label>
+      <label class="row">Botón de preescucha por auriculares<input data-s="booth.pfl" type="checkbox" class="sw"></label>
+      <label class="row">Indicador de desfase entre platos<input data-s="booth.phase" type="checkbox" class="sw"></label>
+      <label class="row">Botones Sync auto, Graves auto, Cuantizar y Tono fijo<input data-s="booth.auto" type="checkbox" class="sw"></label>
+      <label class="row">Raya de tramos bajo la onda (naranja: partes altas · gris: medias)<input data-s="booth.sect" type="checkbox" class="sw"></label>
+      <h3>Comportamiento</h3>
+      <label class="row">Onda de los platos
+        <select data-s="waveDJ"><option value="color">Toda en color (lo ya sonado, atenuado)</option><option value="gris">Color solo en lo ya sonado</option></select></label>
+      <label class="row">Sync automático al dar a play con el otro plato sonando<input data-s="autoSync" type="checkbox" class="sw"></label>
+      <label class="row">Graves automáticos (solo conserva bajos el lado dominante)<input data-s="autoBass" type="checkbox" class="sw"></label>
+      <label class="row">Cuantizar: marcas y bucles se ajustan al beat<input data-s="quant" type="checkbox" class="sw"></label>
+      <label class="row">Tono fijo: cambiar el tempo no cambia la afinación<input data-s="keylock" type="checkbox" class="sw"></label>
+      <h3>Controladora MIDI</h3>
+      <div class="hint">Conecta la controladora por USB, pulsa «Aprender» en una función y mueve el mando o pulsa el botón que quieras darle. Funciona en el modo Cabina. La primera vez, la ventana pedirá permiso para usar los dispositivos MIDI: pulsa «Permitir».</div>
+      <div class="row"><span id="midiState">Sin conectar</span><button type="button" class="btn" id="midiConn">Conectar</button></div>
+      <details class="adv" id="midiAdv"><summary>Asignaciones</summary><div id="midiList"></div>
+        <div class="row"><span class="hint">Quitar todas las asignaciones</span><button type="button" class="btn" id="midiClear">Vaciar</button></div></details>
+      <div class="row set-reset"><span></span><button type="button" class="btn" data-reset>Restablecer esta sección</button></div>
+    </div>
+
+    <div class="pane" data-pane="look" data-title="Apariencia">
+      <h3>Barra lateral</h3>
+      <div class="hint">Marca lo que quieres ver y usa las flechas para cambiar el orden de las secciones y de sus entradas. También puedes arrastrar las entradas en la propia barra.</div>
+      <div id="navEdit"></div>
+      <div class="row set-reset"><span></span><button type="button" class="btn" id="navReset">Restablecer la barra lateral</button></div>
+      <h3>Tema y color</h3>
+      <label class="row">Tema
+        <select data-s="ui.theme"><option value="dark">Oscuro</option><option value="gray">Gris</option><option value="black">Negro puro</option><option value="light">Claro</option></select></label>
+      <div class="row">Color principal<span class="acc-row"><span id="accSw"><button type="button" data-acc="#ff6a3d" style="--c:#ff6a3d" aria-label="Naranja"></button><button type="button" data-acc="#f0b429" style="--c:#f0b429" aria-label="Ámbar"></button><button type="button" data-acc="#3ecf8e" style="--c:#3ecf8e" aria-label="Verde"></button><button type="button" data-acc="#2ec4d6" style="--c:#2ec4d6" aria-label="Turquesa"></button><button type="button" data-acc="#4c9aff" style="--c:#4c9aff" aria-label="Azul"></button><button type="button" data-acc="#9b7bff" style="--c:#9b7bff" aria-label="Violeta"></button><button type="button" data-acc="#ff5c8a" style="--c:#ff5c8a" aria-label="Rosa"></button><button type="button" data-acc="#e5484d" style="--c:#e5484d" aria-label="Rojo"></button></span><input data-s="ui.accent" type="color" aria-label="Otro color"></span></div>
+      <label class="row">Fondo según la carátula<small class="hint">El fondo toma un leve tono del disco que suena.</small><input data-s="ui.tint" type="checkbox" class="sw"></label>
+      <label class="row">Intensidad del tinte<span><input data-s="ui.tintAmt" type="range" min="20" max="300" step="10"><output data-o="ui.tintAmt"></output></span></label>
+      <label class="row">Movimiento<small class="hint">Completo: todas las animaciones. Calma: sin destellos ni elementos que laten. Económico: sin animaciones, transiciones ni espectro pequeño; gasta menos.</small>
+        <select data-s="ui.motion"><option value="full">Completo</option><option value="calm">Calma</option><option value="eco">Económico</option></select></label>
+      <h3>Filtros junto al buscador</h3>
+      <div class="hint">Al ocultar uno se quita lo que estuviera filtrando.</div>
+      <label class="row">Selector de estilo<input data-s="ui.fStyle" type="checkbox" class="sw"></label>
+      <label class="row">Rango de BPM<input data-s="ui.fBpm" type="checkbox" class="sw"></label>
+      <label class="row">Tonalidad<input data-s="ui.fKey" type="checkbox" class="sw"></label>
+      <label class="row">Solo las compatibles con lo que suena<input data-s="ui.fCompat" type="checkbox" class="sw"></label>
+      <h3>Vistas</h3>
+      <label class="row">Al abrir Sintonía, mostrar
+        <select data-s="startView"><option value="home">Inicio</option><option value="songs">Canciones</option><option value="albums">Álbumes</option><option value="artists">Artistas</option><option value="lists">Listas</option><option value="recent">Añadidas hace poco</option><option value="liked">Me gusta</option><option value="now">Sonando</option></select></label>
+      <label class="row">Onda de la canción
+        <select data-s="wavePlayer"><option value="gris">Un solo color: lo ya sonado</option><option value="color">Colores según graves y agudos</option></select></label>
+      <label class="row">Tamaño de la letra en Sonando<span><input data-s="lyrSize" type="range" min="0.7" max="1.8" step="0.1"><output data-o="lyrSize"></output></span></label>
+      <h3>Columnas de la tabla</h3>
+      <div class="hint">Clic derecho en la cabecera de la tabla para elegir columnas; arrástralas para ordenarlas y arrastra su borde para cambiar el ancho.</div>
+      <div class="row set-reset"><span></span><button type="button" class="btn" data-reset>Restablecer esta sección</button></div>
+    </div>
+
+    <div class="pane" data-pane="viz" data-title="Visualizador">
+      <label class="row">Respuesta
+        <select data-s="viz.mode"><option value="vivo">Viva: lo que destaca sube mucho más</option><option value="fiel">Fiel: analizador en decibelios</option></select></label>
+      <label class="row">Contraste (cuánto se separa lo que destaca del resto)<span><input data-s="viz.contrast" type="range" min="0" max="120" step="5"><output data-o="viz.contrast"></output></span></label>
+      <label class="row">Pegada (cuánto empujan los golpes; 0 = sin efecto)<span><input data-s="viz.punch" type="range" min="0" max="100" step="5"><output data-o="viz.punch"></output></span></label>
+      <label class="row">Ondulación (el golpe recorre las barras como una ola; 0 = todas a la vez)<span><input data-s="viz.wave" type="range" min="0" max="100" step="5"><output data-o="viz.wave"></output></span></label>
+      <label class="row">Estilo
+        <select data-s="viz.style" data-num><option value="0">Barras</option><option value="3">LED (segmentos)</option><option value="1">Espejo</option><option value="2">Curva</option></select></label>
+      <label class="row">Color
+        <select data-s="viz.color"><option value="nivel">Por nivel: verde, ámbar y rojo</option><option value="mono">Blanco</option><option value="acento">Naranja → azul</option><option value="arco">Arcoíris por frecuencia</option></select></label>
+      <label class="row">Número de bandas
+        <select data-s="viz.bars" data-num><option value="0">Automático según el ancho</option><option value="31">31 (tercios de octava)</option><option value="48">48</option><option value="64">64</option><option value="96">96</option><option value="128">128</option><option value="180">180</option></select></label>
+      <label class="row">Título y progreso de la canción<input data-s="viz.info" type="checkbox" class="sw"></label>
+      <details class="adv"><summary>Avanzado</summary>
+      <label class="row" data-fiel>Margen visible (de la barra más alta al suelo)
+        <select data-s="viz.range" data-num><option value="48">48 dB · solo lo fuerte</option><option value="60">60 dB · normal</option><option value="72">72 dB · con detalle</option><option value="90">90 dB · hasta lo más débil</option></select></label>
+      <label class="row">Ganancia (sube o baja todo el dibujo)<span><input data-s="viz.gain" data-snap="0" type="range" min="-12" max="18" step="1"><output data-o="viz.gain"></output></span></label>
+      <label class="row">Subida (menos = más nervioso)<span><input data-s="viz.rise" type="range" min="5" max="120" step="5"><output data-o="viz.rise"></output></span></label>
+      <label class="row">Caída (tiempo en bajar 20 dB)<span><input data-s="viz.fall" type="range" min="150" max="1500" step="50"><output data-o="viz.fall"></output></span></label>
+      <label class="row">Topes que aguantan y caen<input data-s="viz.peaks" type="checkbox" class="sw"></label>
+      <label class="row">Marcas de frecuencia (y de dB en Fiel)<input data-s="viz.grid" type="checkbox" class="sw"></label>
+      <label class="row">Suavizar entre bandas vecinas<input data-s="viz.blend" type="checkbox" class="sw"></label>
+      <label class="row">Reflejo<input data-s="viz.reflect" type="checkbox" class="sw"></label>
+      <label class="row">Calidad de imagen
+        <select data-s="viz.quality"><option value="alta">Alta</option><option value="media">Equilibrada</option><option value="baja">Rendimiento</option></select></label>
+      <label class="row">Pausar el análisis de la biblioteca mientras está abierto<input data-s="viz.pauseAn" type="checkbox" class="sw"></label>
+      </details>
+      <div class="row set-reset"><span class="hint">De 20 Hz a la izquierda a 20 kHz a la derecha. Doble clic en el visualizador: pantalla completa.</span><button type="button" class="btn" id="sVizReset">Valores de fábrica</button></div>
+    </div>
+
+    <div class="pane" data-pane="help" data-title="Atajos y ayuda">
+      <h3>Tutoriales</h3>
+      <div class="row">Recorrido general<button type="button" class="btn" data-tour="basic">Ver</button></div>
+      <div class="row">La cabina: platos y mesa<button type="button" class="btn" data-tour="booth">Ver</button></div>
+      <div class="row">El ecualizador<button type="button" class="btn" data-tour="eq">Ver</button></div>
+      <h3>Atajos de teclado</h3>
       <div class="keys">
         <span><kbd>Espacio</kbd> reproducir / pausa</span><span><kbd>←</kbd> <kbd>→</kbd> saltar 5 s</span>
         <span><kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>→</kbd> anterior / siguiente</span><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> moverse y reproducir</span>
         <span><kbd>L</kbd> me gusta</span><span><kbd>D</kbd> Auto DJ</span><span><kbd>S</kbd> aleatorio</span><span><kbd>R</kbd> repetir</span>
-        <span><kbd>M</kbd> silenciar</span><span><kbd>Q</kbd> cola</span><span><kbd>/</kbd> buscar</span><span><kbd>V</kbd> visualizador</span><span><kbd>C</kbd> Reproductor / Cabina</span>
+        <span><kbd>M</kbd> silenciar</span><span><kbd>Q</kbd> cola</span><span><kbd>/</kbd> buscar</span><span><kbd>V</kbd> visualizador</span>
+        <span><kbd>N</kbd> sonando (carátula y letra)</span><span><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> atrás / adelante</span>
+        <span><kbd>E</kbd> ecualizador</span><span><kbd>B</kbd> plegar la barra lateral</span><span><kbd>C</kbd> Reproductor / Cabina</span>
+      </div>
+      <h3>Aplicación</h3>
+      <div class="row">Versión<span class="hint" id="sVersion"></span></div>
+      <div class="row"><span class="hint" id="sQuitHint">Sigue en segundo plano aunque cierres la ventana.</span><button type="button" class="btn" id="sQuit">Cerrar Sintonía</button></div>
+    </div>
+
       </div>
     </div>
   </form>
 </dialog>
 
+<div id="tour" hidden>
+  <div class="tour-hole"></div>
+  <div class="tour-card" role="dialog" aria-live="polite">
+    <div class="tour-n"></div><h3></h3><div class="tour-t"></div>
+    <div class="tour-b"><button type="button" data-t="skip">Saltar</button><span></span><button type="button" class="btn" data-t="prev">Atrás</button><button type="button" class="btn primary" data-t="next">Siguiente</button></div>
+  </div>
+</div>
+
+<dialog id="recDone">
+  <form method="dialog">
+    <h2>Sesión grabada <button class="ghost" value="close" aria-label="Cerrar"><i data-i="x"></i></button></h2>
+    <div class="hint" id="recInfo"></div>
+    <pre id="recTracks"></pre>
+    <div class="row"><span class="hint">Si cierras sin guardar, la grabación se pierde.</span><span><select id="recFmt" aria-label="Formato del audio"><option value="flac">FLAC · sin pérdida</option><option value="wav">WAV · sin pérdida</option><option value="mp3">MP3 · 320 kbps</option></select><a class="btn" id="recList">Guardar lista (.txt)</a><a class="btn primary" id="recAudio">Guardar audio</a></span></div>
+  </form>
+</dialog>
+<dialog id="smartDlg">
+  <form method="dialog">
+    <h2><span id="smTitle">Lista automática</span><button class="ghost" value="close" aria-label="Cerrar"><i data-i="x"></i></button></h2>
+    <div class="hint">Se rellena sola con las canciones que cumplen las reglas, y se actualiza cuando cambia tu biblioteca.</div>
+    <label class="row">Nombre<input id="smName" type="text" maxlength="80" placeholder="Lista automática"></label>
+    <div class="row">Entran las canciones que cumplen<select id="smMatch"><option value="all">todas las reglas</option><option value="any">alguna de las reglas</option></select></div>
+    <div id="smRules"></div>
+    <div class="row"><button type="button" class="btn" id="smAdd">Añadir regla</button><span class="hint" id="smCount"></span></div>
+    <div class="row">Orden<select id="smSort"><option value="">Artista y álbum</option><option value="random">Al azar</option><option value="plays">Más escuchadas primero</option><option value="added">Añadidas hace menos primero</option><option value="rating">Mejor valoradas primero</option><option value="bpm">BPM, de menos a más</option><option value="energy">Energía, de más a menos</option><option value="old">Las que más tiempo llevan sin sonar</option></select></div>
+    <label class="row">Máximo de canciones (0 = sin límite)<input id="smLimit" type="number" min="0" step="10" value="0"></label>
+    <div class="row set-reset"><button type="button" class="btn" id="smDel">Borrar lista</button><span><button type="button" class="btn primary" id="smSave">Guardar</button></span></div>
+  </form>
+</dialog>
+<div id="tip" hidden></div>
 <div id="menu" hidden></div>
 <div id="toast" hidden></div>
+<input type="file" id="eqFile" accept=".json,application/json" hidden>
 <script src="engine.js"></script>
+<script src="viz.js"></script>
+<script src="eq.js"></script>
+<script src="sort.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

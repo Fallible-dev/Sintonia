@@ -1,26 +1,29 @@
-; Instalador de Cabina para Windows (Inno Setup 6).
-; 1) tools/build.bat  ->  %TEMP%/cabina-build/dist/Cabina/
-; 2) Compilar este archivo con Inno Setup  ->  dist\Cabina-Setup-<version>.exe
+﻿; Instalador de Sintonía (antes Cabina DJ) para Windows (Inno Setup 6).
+; 1) tools/build.bat  ->  %TEMP%/cabina-build/dist/Sintonia/
+; 2) Compilar este archivo con Inno Setup  ->  dist\Sintonia-Setup-<version>.exe
 ; Instala por usuario (no pide permisos de administrador).
 
-#define AppName "Cabina"
-#define AppVersion "0.3.0"
+#define AppName "Sintonía"
+#define AppVersion "0.9.0"
 ; tools/build.bat deja el ejecutable fuera del proyecto, en la carpeta temporal del usuario
-#define Dist GetEnv("TEMP") + "\cabina-build\dist\Cabina"
+#define Dist GetEnv("TEMP") + "\cabina-build\dist\Sintonia"
 
 [Setup]
 AppId={{6B0F2D0C-7C1E-4E0B-9D53-CAB1A0000001}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Cabina
-DefaultDirName={localappdata}\Programs\Cabina
-DefaultGroupName=Cabina
+; en la lista de aplicaciones de Windows, solo el nombre (la versión ya sale en su columna)
+AppVerName={#AppName}
+UninstallDisplayName={#AppName}
+AppPublisher=Sintonía
+DefaultDirName={localappdata}\Programs\Sintonia
+DefaultGroupName=Sintonía
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=Cabina-Setup-{#AppVersion}
+OutputBaseFilename=Sintonia-Setup-{#AppVersion}
 SetupIconFile=..\Cabina.ico
-UninstallDisplayIcon={app}\Cabina.exe
+UninstallDisplayIcon={app}\Sintonia.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -37,12 +40,18 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#Dist}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+[InstallDelete]
+; restos de cuando se llamaba Cabina DJ (mismo AppId: esta versión la sustituye)
+Type: files; Name: "{app}\Cabina.exe"
+Type: files; Name: "{group}\Cabina DJ.lnk"
+Type: files; Name: "{userdesktop}\Cabina DJ.lnk"
+
 [Icons]
-Name: "{group}\Cabina"; Filename: "{app}\Cabina.exe"
-Name: "{userdesktop}\Cabina"; Filename: "{app}\Cabina.exe"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{app}\Sintonia.exe"
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\Sintonia.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Cabina.exe"; Description: "{cm:LaunchProgram,Cabina}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Sintonia.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; La biblioteca analizada y los ajustes (%USERPROFILE%\.cabina) se conservan al desinstalar.

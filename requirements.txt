@@ -1,5 +1,5 @@
 numpy
-scipy
 mutagen
 pillow
 soundfile
+pywebview

@@ -1,6 +1,6 @@
 {
-  "name": "Cabina",
-  "short_name": "Cabina",
+  "name": "Cabina DJ",
+  "short_name": "Cabina DJ",
   "description": "Reproductor de música local con DJ automático",
   "start_url": "/",
   "display": "standalone",

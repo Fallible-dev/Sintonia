@@ -1,7 +1,7 @@
 """Análisis de audio de Cabina: BPM, rejilla de beats, tonalidad, energía,
 puntos de corte (intro / outro), sonoridad, huella tímbrica y forma de onda.
 
-Solo depende de numpy, scipy y ffmpeg (para decodificar).
+Solo depende de numpy y ffmpeg (para decodificar).
 """
 import os
 import shutil
@@ -13,8 +13,31 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")
 
 import numpy as np  # noqa: E402
-from scipy.fft import dct, rfft  # noqa: E402
-from scipy.ndimage import uniform_filter1d  # noqa: E402
+
+rfft = np.fft.rfft
+
+
+def uniform_filter1d(x, size):
+    """Media móvil centrada con los bordes reflejados (como scipy.ndimage.uniform_filter1d), solo con numpy."""
+    x = np.asarray(x)
+    size = int(size)
+    if size <= 1 or not len(x):
+        return x.copy()
+    left = size // 2
+    xp = np.pad(x.astype(np.float64), (left, size - 1 - left), mode="symmetric")
+    c = np.concatenate(([0.0], np.cumsum(xp)))
+    return ((c[size:] - c[:-size]) / size).astype(x.dtype if x.dtype.kind == "f" else np.float64)
+
+
+def dct(x, type=2, norm="ortho", axis=1):  # noqa: A002
+    """DCT-II ortonormal a lo largo de las columnas (la que usaba de scipy.fft)."""
+    x = np.asarray(x)
+    n = x.shape[1]
+    k = np.arange(n)[:, None]
+    m = np.cos(np.pi * (2 * np.arange(n)[None, :] + 1) * k / (2 * n)) * np.sqrt(2.0 / n)
+    m[0] *= np.sqrt(0.5)
+    return (x.astype(np.float64) @ m.T).astype(x.dtype if x.dtype.kind == "f" else np.float64)
+
 
 SR = 11025
 HOP = 128
@@ -57,12 +80,43 @@ def _decode_ffmpeg(path):
     return np.frombuffer(p.stdout, np.int16).astype(np.float32) / 32768.0
 
 
+def resample_poly(x, up, down, axis=0):
+    """Remuestreo polifásico (filtro FIR con ventana de Kaiser), equivalente a scipy.signal.resample_poly
+    pero solo con numpy: así el programa no tiene que cargar con scipy (70 MB)."""
+    from math import gcd
+    x = np.asarray(x, np.float32)
+    if axis != 0:
+        raise ValueError("solo a lo largo del primer eje")
+    g = gcd(int(up), int(down))
+    up, down = int(up) // g, int(down) // g
+    if up == 1 and down == 1:
+        return x.copy()
+    half = 10 * max(up, down)
+    k = np.arange(-half, half + 1)
+    h = np.sinc(k / max(up, down)) * np.kaiser(2 * half + 1, 5.0)
+    h = (h / h.sum() * up).astype(np.float32)
+    n_in = x.shape[0]
+    n_out = -(-n_in * up // down)
+    taps_max = 2 * half // up + 1
+    pad = taps_max + 1
+    z = np.zeros((pad + down + 2,) + x.shape[1:], np.float32)
+    xp = np.concatenate([z[:pad], x, z])
+    y = np.zeros((n_out,) + x.shape[1:], np.float32)
+    for n0 in range(min(up, n_out)):                      # una fase del filtro por cada resto de la división
+        c0 = n0 * down + half
+        acc = y[n0::up]
+        last = (len(acc) - 1) * down + 1
+        for j, hj in enumerate(h[c0 % up::up]):
+            a = c0 // up - j + pad
+            acc += hj * xp[a:a + last:down]
+    return y
+
+
 def _decode_sndfile(path):
     """Decodifica con libsndfile (MP3, FLAC, WAV, OGG) y remuestrea. No necesita ffmpeg."""
     from math import gcd
 
     import soundfile as sf
-    from scipy.signal import resample_poly
     y, sr = sf.read(path, dtype="float32", always_2d=True)
     y = y.mean(1)
     if sr != SR:
@@ -247,9 +301,85 @@ def cues(mel, bpm, first_beat):
             max(0.0, snap(intro)), min(snap(outro), end / FR), end / FR)
 
 
+# ---------------------------------------------------------------- energía y estructura
+
+VERSION = 2            # versión del análisis: al subirla, lo ya analizado se completa en segundo plano
+
+
+def energy_feats(mel, flux, o, a, b, bpm, loud_db):
+    """Rasgos de los que sale la energía percibida. No se combinan aquí: el servidor los compara
+    con los del resto de la biblioteca y los pesa (y aprende de las correcciones a mano).
+    [golpes por segundo, fuerza del bombo, densidad, brillo, sonoridad, peso de graves, tempo]"""
+    body = mel[a:b]
+    ob = o[a:b]
+    thr = 0.3 * np.percentile(ob, 95) + 1e-9
+    pk = (ob[1:-1] > ob[:-2]) & (ob[1:-1] >= ob[2:]) & (ob[1:-1] > thr)
+    rate = pk.sum() / max(1.0, (b - a) / FR)                       # golpes claros por segundo
+    tot = body.sum(1)
+    lb = np.log(body[:, :N_BASS].sum(1) + 0.05 * np.median(tot) + 1e-12)   # relativo al nivel de la propia pista
+    kick = np.maximum(0, np.diff(lb)).mean() * FR                    # cuánto y cuán a menudo golpean los graves
+    rms = np.sqrt(body.sum(1))
+    dens = np.median(rms) / (np.percentile(rms, 95) + 1e-9)          # 1 = siempre lleno; bajo = con muchos huecos
+    total = body.sum(1) + 1e-9
+    bright = np.log((body * MEL_HZ).sum() / total.sum())
+    bass = (body[:, :N_BASS].sum(1) / total).mean()
+    t = bpm
+    while t < 85:
+        t *= 2
+    while t >= 170:
+        t /= 2
+    return np.array([rate, kick, dens, bright, loud_db, bass, np.log2(t)], np.float32)
+
+
+def structure(mel, bpm, first_beat, start, end, steady):
+    """Divide la pista en tramos altos, medios y bajos alineados con las frases (16 beats).
+    Devuelve {"ph": inicio de una frase, "s": [[segundo, nivel 0-2], …]}; sin pulso estable, bloques de 4 s."""
+    rms = np.sqrt(mel.sum(1))
+    bass = np.sqrt(mel[:, :N_BASS].sum(1))
+    period = 60.0 / bpm if steady else 0.5
+    nb = int((end - first_beat) / period)
+    k0 = int(np.ceil((start - first_beat) / period))
+    if nb - k0 < 48:
+        return {"ph": None, "s": []}
+    edges = np.clip(((first_beat + np.arange(k0, nb + 1) * period) * FR).astype(int), 0, len(rms) - 1)
+    cr, cb = np.concatenate([[0], np.cumsum(rms)]), np.concatenate([[0], np.cumsum(bass)])
+    w = np.maximum(1, np.diff(edges))
+    L, B = (cr[edges[1:]] - cr[edges[:-1]]) / w, (cb[edges[1:]] - cb[edges[:-1]]) / w      # nivel y graves por beat
+    L, B = L / (np.percentile(L, 90) + 1e-9), B / (np.percentile(B, 90) + 1e-9)
+    n = len(L)
+    cl, cbb = np.concatenate([[0], np.cumsum(L)]), np.concatenate([[0], np.cumsum(B)])
+    blk = 16 if steady else 8
+
+    def mean(c, i, j):
+        i, j = max(0, i), min(n, j)
+        return (c[j] - c[i]) / max(1, j - i)
+    off = 0
+    if steady:                                           # la frase empieza donde más cambia la música cada 16 beats
+        nov = np.array([abs(mean(cl, i, i + 8) - mean(cl, i - 8, i)) + abs(mean(cbb, i, i + 8) - mean(cbb, i - 8, i)) for i in range(n)])
+        off = int(np.argmax([nov[k::16].sum() for k in range(16)]))
+    out, prev = [], None
+    i = off - blk if off else 0
+    while i < n:
+        j = i + blk
+        if j > 0 and min(n, j) - max(0, i) >= blk // 2:
+            lv, bs = mean(cl, i, j), mean(cbb, i, j)
+            if prev == 2 and lv >= 0.62 and bs >= 0.5:     # con histéresis: un tramo alto no se corta por poco
+                c = 2
+            elif prev == 0 and (bs < 0.42 or lv < 0.52):
+                c = 0
+            else:
+                c = 2 if (lv >= 0.72 and bs >= 0.6) else 0 if (bs < 0.35 or lv < 0.45) else 1
+            if c != prev:
+                out.append([round(first_beat + (k0 + max(0, i)) * period, 3), c])
+                prev = c
+        i = j
+    ph = first_beat + (k0 + off) * period if steady else None
+    return {"ph": None if ph is None else round(ph, 4), "s": out}
+
+
 # ---------------------------------------------------------------- todo junto
 
-def analyze(path):
+def analyze(path, grid=None):
     y = decode(path)
     duration = len(y) / SR
     if duration > MAX_SECONDS:
@@ -260,6 +390,8 @@ def analyze(path):
     o = np.maximum(0, flux - uniform_filter1d(flux, int(FR * 0.4) | 1))
 
     bpm, conf, first_beat = tempo(o)
+    if grid:                                             # rejilla ya fijada (quizá corregida a mano): se respeta
+        bpm, first_beat, conf = float(grid[0]), float(grid[1]), float(grid[2])
     keycode, key_conf = key(y)
     start, intro, outro, end = cues(mel, bpm, first_beat)
 
@@ -279,6 +411,8 @@ def analyze(path):
          bass_ratio.mean(), fl.mean(), fl.std() / (fl.mean() + 1e-9),
          np.log(conf), np.log2(bpm)],
     ]).astype(np.float32)
+    efeat = energy_feats(mel, flux, o, a, b, bpm, loud_db)
+    sect = structure(mel, bpm, first_beat, start, end, conf >= 4.0)
     energy_raw = 0.6 * loud_db + 8 * np.log10(fl.mean() + 1e-3) + 0.004 * centroid.mean()
 
     # forma de onda: amplitud y proporción de graves por segmento
@@ -297,13 +431,14 @@ def analyze(path):
         "start": round(start, 3), "intro": round(intro, 3), "outro": round(outro, 3),
         "end": round(end, 3), "energy_raw": float(energy_raw), "loud": round(float(loud_db), 2),
         "feat": feat.tobytes(), "peaks": amp.tobytes() + col.tobytes(),
+        "efeat": efeat.tobytes(), "sect": sect,
     }
 
 
-def analyze_safe(tid, path):
+def analyze_safe(tid, path, grid=None):
     """Punto de entrada para los procesos de trabajo."""
     try:
-        return tid, analyze(path), None
+        return tid, analyze(path, grid), None
     except Exception as e:  # noqa: BLE001
         return tid, None, f"{type(e).__name__}: {e}"
 
