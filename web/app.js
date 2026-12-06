@@ -227,7 +227,7 @@ function markNav() {
   const lh = $('#nav [data-lists]'); if (lh) lh.classList.toggle('on', view.type === 'lists');
   $$('#nav button[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view.type || (b.dataset.view === 'viz' && VZ.on)
     || (b.dataset.list && view.type === 'list' && view.id === b.dataset.list)
-    || (b.dataset.view === 'albums' && view.type === 'album') || (b.dataset.view === 'artists' && view.type === 'artist') || (b.dataset.view === 'styles' && view.type === 'style') || (b.dataset.view === 'lists' && view.type === 'list')));
+    || (b.dataset.view === 'albums' && view.type === 'album') || (b.dataset.view === 'artists' && view.type === 'artist') || (b.dataset.view === 'styles' && view.type === 'style') || (b.dataset.view === 'years' && view.type === 'year') || (b.dataset.view === 'lists' && view.type === 'list')));
 }
 function refresh() {
   markNav(); renderHub(); $('#vhExtra').hidden = true;
@@ -698,10 +698,10 @@ function histBtns() {
 addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); goHist(-1); } else if (e.button === 4) { e.preventDefault(); goHist(1); } });
 /* ------------------------------------------------------------ barra lateral configurable */
 const NAV = [
-  ['lib', 'Biblioteca', [['songs', 'music', 'Canciones'], ['albums', 'disc', 'Álbumes'], ['artists', 'user', 'Artistas'], ['styles', 'hash', 'Géneros'], ['lists', 'playlist', 'Listas']]],
-  ['you', 'Para ti', [['mix', 'blend', 'Afines a lo que suena'], ['liked', 'heart', 'Me gusta'], ['recent', 'spark', 'Añadidas hace poco'], ['history', 'history', 'Historial'], ['top', 'trend', 'Más escuchadas'],
+  ['lib', 'Biblioteca', [['songs', 'music', 'Canciones'], ['albums', 'disc', 'Álbumes'], ['artists', 'user', 'Artistas'], ['styles', 'hash', 'Géneros'], ['years', 'clock', 'Años'], ['lists', 'playlist', 'Listas']]],
+  ['you', 'Para ti', [['mix', 'blend', 'Afines a lo que suena'], ['recent', 'spark', 'Añadidas hace poco'], ['history', 'history', 'Historial'], ['top', 'trend', 'Más escuchadas'],
     ['rated', 'star', 'Mejor valoradas'], ['never', 'unplayed', 'Sin escuchar'], ['forgot', 'hourglass', 'Hace mucho que no suenan']]],
-  ['listen', 'Escucha', [['now', 'mic', 'Sonando ahora'], ['viz', 'bars', 'Visualizador'], ['eq', 'sliders', 'Ecualizador'], ['stats', 'chart', 'Estadísticas']]],
+  ['listen', 'Escucha', [['now', 'mic', 'Sonando ahora'], ['eq', 'sliders', 'Ecualizador'], ['stats', 'chart', 'Estadísticas']]],
 ];
 const NAV_HIDDEN = ['rated', 'never', 'forgot'];
 if (!S.nav || !S.nav.order || !Array.isArray(S.nav.hidden)) S.nav = { order: {}, hidden: NAV_HIDDEN.slice() };
@@ -752,6 +752,7 @@ function listMenu(id, x, y) {
   });
 }
 const navListBtn = l => `<button data-view="ulist" data-list="${l.id}" data-sec="ulists" aria-label="${esc(l.name)}${l.kind === 'user' ? ' · arrastra canciones aquí para añadirlas' : ''}"><span class="nl-cv">${icon('playlist')}${l.cover ? `<img loading="lazy" draggable="false" src="/api/listcover/${l.id}?v=${l.cover}" onerror="this.remove()" alt="">` : l.covers.length ? `<img loading="lazy" draggable="false" src="/api/cover/${l.covers[0]}?s=96" onerror="this.remove()" alt="">` : ''}</span>${esc(l.name)}</button>`;
+const NAV_LIKED = () => `<button data-view="liked" class="nav-liked" aria-label="Me gusta"><span class="nl-cv">${icon('heart')}</span>Me gusta</button>`;   // «Me gusta» es la primera de tus listas, en las dos barras
 function renderHub() { $('#hubTabs').hidden = true; }
 function hubHtml() {                                         // selector de Biblioteca y Para ti (solo con la barra nueva), junto al título
   const k = navNew() ? hubTab(view.type) : '';
@@ -777,8 +778,7 @@ function renderNav() {
       + Object.entries(HUBS).map(([k, h]) => `<button class="nav-hub" data-hub="${k}" aria-label="${h[0]}">${icon(h[1])}${h[0]}</button>`).join('')
       + it('eq', 'sliders', 'Ecualizador') + it('stats', 'chart', 'Estadísticas')
       + `<div class="nav-h nav-lh"><button data-lists aria-label="Ver todas las listas">Tus listas</button><button data-newlist aria-label="Nueva lista">${icon('plus')}</button></div>`
-      + `<button data-view="liked" class="nav-liked" aria-label="Me gusta"><span class="nl-cv">${icon('heart')}</span>Me gusta</button>`
-      + mine.map(navListBtn).join('');
+      + NAV_LIKED() + mine.map(navListBtn).join('');
     fitSide(); markNav();
     return;
   }
@@ -787,7 +787,7 @@ function renderNav() {
     const items = navItems(sec).filter(it => !S.nav.hidden.includes(it[0]));
     parts[sec[0]] = items.length ? `<div class="nav-h">${sec[1]}</div>` + items.map(([id, ic, name]) => `<button data-view="${id}" data-sec="${sec[0]}" aria-label="${esc(name)}">${icon(ic)}${esc(name)}</button>`).join('') : '';
   });
-  parts.ulists = (mine.length && !S.nav.hidden.includes('ulists') ? '<div class="nav-h">Tus listas</div>'
+  parts.ulists = (!S.nav.hidden.includes('ulists') ? '<div class="nav-h">Tus listas</div>' + NAV_LIKED()
     + mine.map(navListBtn).join('') : '');
   $('#nav').innerHTML = `<button class="nav-home" data-home aria-label="Inicio">${icon('home')}Inicio</button>` + navSecs().map(k => parts[k] || '').join('');
   fitSide();
@@ -798,7 +798,7 @@ function navMenu(x, y) {
     () => { S.ui.navStyle = 'classic'; save(); renderNav(); refresh(); });
   let h = '<div class="mt">Qué se ve en la barra lateral</div>';
   for (const sec of NAV) h += `<div class="mt sub">${sec[1]}</div>` + navItems(sec).map(([id, , name]) => `<button class="chk ${S.nav.hidden.includes(id) ? '' : 'on'}" data-act="nav:${id}">${esc(name)}</button>`).join('');
-  h += `<div class="mt sub">Tus listas</div><button class="chk ${S.nav.hidden.includes('ulists') ? '' : 'on'}" data-act="nav:ulists">Mostrar listas fijadas</button>`;
+  h += `<div class="mt sub">Tus listas</div><button class="chk ${S.nav.hidden.includes('ulists') ? '' : 'on'}" data-act="nav:ulists">Me gusta y listas fijadas</button>`;
   h += '<div class="mhint">Para elegir cuáles: clic derecho sobre una lista → «Fijar en la barra lateral».</div>';
   h += '<hr><button data-act="navnew">Usar la barra nueva</button><button data-act="navreset">Restablecer</button>';
   popMenu(h, x, y, act => {
@@ -2601,7 +2601,7 @@ function fillSettings() {
 function renderNavEdit() {
   const pill = (id, ic, name, sec) => `<button type="button" class="ne-pill ${S.nav.hidden.includes(id) ? '' : 'on'}" data-id="${id}" data-sec="${sec}">${icon(ic)}<span>${esc(name)}</span></button>`;
   $('#navEdit').innerHTML = NAV.map(sec => `<div class="ne-sec"><b>${sec[1]}</b><div class="ne-pills">${navItems(sec).map(([id, ic, name]) => pill(id, ic, name, sec[0])).join('')}</div></div>`).join('')
-    + `<div class="ne-sec"><b>Tus listas</b><div class="ne-pills">${pill('ulists', 'playlist', 'Listas fijadas', 'ulists')}</div></div>`;
+    + `<div class="ne-sec"><b>Tus listas</b><div class="ne-pills">${pill('ulists', 'playlist', 'Me gusta y listas fijadas', 'ulists')}</div></div>`;
 }
 $('#navEdit').addEventListener('click', e => {
   const b = e.target.closest('.ne-pill');

@@ -96,7 +96,7 @@ I18N.add({
   "Año": ["Year", "Ano"],
   "Siempre": ["All time", "Sempre"],
   "Diseño": ["Layout", "Deseño"],
-  "Listas fijadas": ["Pinned playlists", "Listas fixadas"],
+  "Me gusta y listas fijadas": ["Liked and pinned playlists", "Gústame e listas fixadas"],
   "Toca una entrada para mostrarla u ocultarla y arrástrala para cambiar el orden.": ["Click an entry to show or hide it, and drag it to change the order.", "Toca unha entrada para amosala ou agochala e arrástraa para cambiar a orde."],
   "Me gusta": ["Liked", "Gústame"],
   "Sonando": ["Now playing", "Soando"],
